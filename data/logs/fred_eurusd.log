@@ -1,0 +1,17 @@
+2025-10-07 00:09:47 | ERROR | Failed to fetch PMI_ISM_MFG (NAPM): Bad Request.  The series does not exist.
+2025-10-07 00:09:49 | INFO | Rows: 6721 | Last date: 2025-10-06
+2025-10-07 00:09:50 | INFO | Saved: data\raw\fed_eurusd_daily.csv ; data\raw\fed_eurusd_daily.parquet ; data\raw\fred_variables_dictionary.csv
+2025-10-07 11:04:33 | ERROR | Run failed: name 'FRED_API_KEY' is not defined
+Traceback (most recent call last):
+  File "C:\Users\MGI\Desktop\mdp_as_m2_sep\data\raw\data_collection.py", line 390, in main
+    fred = get_fred()
+  File "C:\Users\MGI\Desktop\mdp_as_m2_sep\data\raw\data_collection.py", line 216, in get_fred
+    key = os.getenv(FRED_API_KEY)
+NameError: name 'FRED_API_KEY' is not defined
+2025-10-07 11:05:06 | ERROR | Run failed: name 'FRED_API_KEY' is not defined
+Traceback (most recent call last):
+  File "C:\Users\MGI\Desktop\mdp_as_m2_sep\data\raw\data_collection.py", line 390, in main
+    fred = get_fred()
+  File "C:\Users\MGI\Desktop\mdp_as_m2_sep\data\raw\data_collection.py", line 216, in get_fred
+    key = os.getenv(FRED_API_KEY)
+NameError: name 'FRED_API_KEY' is not defined

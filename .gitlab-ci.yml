@@ -1,0 +1,43 @@
+image: python:3.11-slim
+
+variables:
+  TZ: "Europe/Paris"
+  POETRY_VERSION: "2.2.1"
+  POETRY_VIRTUALENVS_CREATE: "false"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+cache:
+  paths:
+    - ~/.cache/pip
+    - ~/.cache/pypoetry
+
+before_script:
+  - python -m pip install --upgrade pip
+  - pip install "poetry==$POETRY_VERSION"
+  - poetry install --no-root
+
+stages: [run]
+
+run_python_task:
+  stage: run
+  script:
+    - |
+      if [ -n "$TASK" ]; then
+        echo "▶ Running Poetry task: $TASK $ARGS"
+        poetry run $TASK $ARGS
+      elif [ -n "$SCRIPT" ]; then
+        echo "▶ Running Python script: $SCRIPT $ARGS"
+        poetry run python "$SCRIPT" $ARGS
+      else
+        echo "ERROR: set TASK (Poetry script alias) or SCRIPT (python path)"; exit 1
+      fi
+  artifacts:
+    paths:
+      - data/**/*.csv
+      - data/**/*.parquet
+      - data/logs/*.log
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: on_success
+    - when: never
