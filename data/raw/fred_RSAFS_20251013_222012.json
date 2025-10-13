@@ -1,0 +1,784 @@
+{
+  "realtime_start": "2025-10-13",
+  "realtime_end": "2025-10-13",
+  "observation_start": "2015-01-01",
+  "observation_end": "9999-12-31",
+  "units": "lin",
+  "output_type": 1,
+  "file_type": "json",
+  "order_by": "observation_date",
+  "sort_order": "asc",
+  "count": 128,
+  "offset": 0,
+  "limit": 100000,
+  "observations": [
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-01-01",
+      "value": "428208.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-02-01",
+      "value": "427119.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-03-01",
+      "value": "433647.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-04-01",
+      "value": "434470.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-05-01",
+      "value": "437865.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-06-01",
+      "value": "437951.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-07-01",
+      "value": "441942.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-08-01",
+      "value": "441849.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-09-01",
+      "value": "439867.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-10-01",
+      "value": "438693.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-11-01",
+      "value": "440303.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2015-12-01",
+      "value": "442149.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-01-01",
+      "value": "439466.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-02-01",
+      "value": "443117.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-03-01",
+      "value": "441856.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-04-01",
+      "value": "444254.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-05-01",
+      "value": "445490.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-06-01",
+      "value": "450237.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-07-01",
+      "value": "449789.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-08-01",
+      "value": "449946.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-09-01",
+      "value": "453056.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-10-01",
+      "value": "453847.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-11-01",
+      "value": "453892.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2016-12-01",
+      "value": "459305.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-01-01",
+      "value": "464412.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-02-01",
+      "value": "464284.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-03-01",
+      "value": "463674.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-04-01",
+      "value": "465276.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-05-01",
+      "value": "462754.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-06-01",
+      "value": "465130.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-07-01",
+      "value": "465089.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-08-01",
+      "value": "466020.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-09-01",
+      "value": "475724.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-10-01",
+      "value": "476107.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-11-01",
+      "value": "480949.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2017-12-01",
+      "value": "483586.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-01-01",
+      "value": "481414.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-02-01",
+      "value": "484031.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-03-01",
+      "value": "484110.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-04-01",
+      "value": "484154.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-05-01",
+      "value": "491960.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-06-01",
+      "value": "490228.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-07-01",
+      "value": "493142.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-08-01",
+      "value": "493445.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-09-01",
+      "value": "491507.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-10-01",
+      "value": "496416.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-11-01",
+      "value": "498854.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2018-12-01",
+      "value": "489113.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-01-01",
+      "value": "490440.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-02-01",
+      "value": "491751.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-03-01",
+      "value": "499292.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-04-01",
+      "value": "499343.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-05-01",
+      "value": "504741.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-06-01",
+      "value": "505251.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-07-01",
+      "value": "509091.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-08-01",
+      "value": "512561.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-09-01",
+      "value": "509282.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-10-01",
+      "value": "510648.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-11-01",
+      "value": "514215.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2019-12-01",
+      "value": "515866.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-01-01",
+      "value": "515119.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-02-01",
+      "value": "515330.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-03-01",
+      "value": "468324.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-04-01",
+      "value": "401028.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-05-01",
+      "value": "478449.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-06-01",
+      "value": "518038.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-07-01",
+      "value": "526304.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-08-01",
+      "value": "530735.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-09-01",
+      "value": "541302.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-10-01",
+      "value": "539114.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-11-01",
+      "value": "533941.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2020-12-01",
+      "value": "538548.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-01-01",
+      "value": "559230.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-02-01",
+      "value": "544891.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-03-01",
+      "value": "603581.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-04-01",
+      "value": "608961.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-05-01",
+      "value": "605282.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-06-01",
+      "value": "611950.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-07-01",
+      "value": "601817.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-08-01",
+      "value": "605533.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-09-01",
+      "value": "609671.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-10-01",
+      "value": "618573.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-11-01",
+      "value": "624874.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2021-12-01",
+      "value": "619938.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-01-01",
+      "value": "631509.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-02-01",
+      "value": "638101.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-03-01",
+      "value": "651027.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-04-01",
+      "value": "660194.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-05-01",
+      "value": "659847.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-06-01",
+      "value": "666113.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-07-01",
+      "value": "659550.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-08-01",
+      "value": "663566.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-09-01",
+      "value": "661854.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-10-01",
+      "value": "668671.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-11-01",
+      "value": "659458.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2022-12-01",
+      "value": "651763.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-01-01",
+      "value": "680253.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-02-01",
+      "value": "672152.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-03-01",
+      "value": "665071.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-04-01",
+      "value": "670494.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-05-01",
+      "value": "673902.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-06-01",
+      "value": "677117.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-07-01",
+      "value": "678424.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-08-01",
+      "value": "684755.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-09-01",
+      "value": "689403.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-10-01",
+      "value": "686148.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-11-01",
+      "value": "685328.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2023-12-01",
+      "value": "686277.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-01-01",
+      "value": "680456.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-02-01",
+      "value": "685280.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-03-01",
+      "value": "687641.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-04-01",
+      "value": "687602.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-05-01",
+      "value": "692774.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-06-01",
+      "value": "692449.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-07-01",
+      "value": "698835.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-08-01",
+      "value": "697157.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-09-01",
+      "value": "703079.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-10-01",
+      "value": "707613.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-11-01",
+      "value": "712145.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2024-12-01",
+      "value": "717662.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-01-01",
+      "value": "711461.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-02-01",
+      "value": "711757.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-03-01",
+      "value": "722572.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-04-01",
+      "value": "721789.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-05-01",
+      "value": "716101.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-06-01",
+      "value": "723033.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-07-01",
+      "value": "727414.0"
+    },
+    {
+      "realtime_start": "2025-10-13",
+      "realtime_end": "2025-10-13",
+      "date": "2025-08-01",
+      "value": "732010.0"
+    }
+  ]
+}

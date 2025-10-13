@@ -10,7 +10,12 @@ requires-python = ">=3.10"
 dependencies = [
     "pandas (>=2.3.3,<3.0.0)",
     "fredapi (>=0.5.2,<0.6.0)",
-    "pyarrow (>=21.0.0,<22.0.0)"
+    "pyarrow (>=21.0.0,<22.0.0)",
+    "requests (>=2.32.5,<3.0.0)",
+    "eurostatapiclient (>=0.3.0,<0.4.0)",
+    "eurostat (>=1.1.1,<2.0.0)",
+    "openpyxl (>=3.1.5,<4.0.0)",
+    "python-dotenv (>=1.1.1,<2.0.0)"
 ]
 
 

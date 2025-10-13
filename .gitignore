@@ -1,4 +1,5 @@
-﻿# Python
+﻿git checkout feature/Ismo_branch
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
