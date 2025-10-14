@@ -1,4 +1,4 @@
-﻿git checkout feature/Ismo_branch
+﻿
 # Python
 __pycache__/
 *.py[cod]
@@ -24,9 +24,6 @@ dist/
 .coverage
 .coverage.*
 htmlcov/
-
-# Jupyter
-.ipynb_checkpoints/
 
 # Editors / OS
 .vscode/
