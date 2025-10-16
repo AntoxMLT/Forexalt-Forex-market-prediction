@@ -1,0 +1,23 @@
+﻿# ================================
+# Universal .gitattributes (cross-platform)
+# Goal: same files, same line endings, same encoding everywhere
+# ================================
+
+# Normalize all line endings to LF (Git handles OS conversion automatically)
+* text=auto eol=lf
+
+# Enforce UTF-8 encoding for all text files
+* text working-tree-encoding=UTF-8
+
+# Binary files (should never be modified or converted)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.zip binary
+*.exe binary
+*.pkl binary
+
+# Make Jupyter notebooks easier to compare on GitHub
+*.ipynb diff=jupyternotebook
