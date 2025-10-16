@@ -7,37 +7,84 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 cache:
+  key: "pip-poetry-cache"
   paths:
     - ~/.cache/pip
     - ~/.cache/pypoetry
 
-before_script:
-  - python -m pip install --upgrade pip
-  - pip install "poetry==$POETRY_VERSION"
-  - poetry install --no-root
-
-stages: [run]
-
-run_python_task:
-  stage: run
+.default_job_template:
+  before_script:
+    - apt-get update -y
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git tzdata ca-certificates
+    - ln -fs /usr/share/zoneinfo/Europe/Paris /etc/localtime && dpkg-reconfigure -f noninteractive tzdata
+    - python -m pip install --upgrade pip
+    - pip install "poetry==$POETRY_VERSION"
+    - poetry install --no-interaction --no-ansi --no-root
+    - mkdir -p data/logs data/raw
   script:
     - |
+      set -euo pipefail
+      : "${TASK:=}"        # ex: "pytest"
+      : "${ARGS:=}"        # ex: "--since 2015-01-01"
+      : "${SCRIPT:?SCRIPT non défini}"
+      LOG_FILE="data/logs/${CI_JOB_NAME}_$(date -u +%Y%m%dT%H%M%SZ).log"
+
+      echo "▶ $(date) — Job=${CI_JOB_NAME} — SCRIPT=$SCRIPT — ARGS=$ARGS" | tee -a "$LOG_FILE"
       if [ -n "$TASK" ]; then
-        echo "▶ Running Poetry task: $TASK $ARGS"
-        poetry run $TASK $ARGS
-      elif [ -n "$SCRIPT" ]; then
-        echo "▶ Running Python script: $SCRIPT $ARGS"
-        poetry run python "$SCRIPT" $ARGS
+        poetry run $TASK $ARGS 2>&1 | tee -a "$LOG_FILE"
       else
-        echo "ERROR: set TASK (Poetry script alias) or SCRIPT (python path)"; exit 1
+        poetry run python "$SCRIPT" $ARGS 2>&1 | tee -a "$LOG_FILE"
       fi
+
+      echo "▶ Sorties :" | tee -a "$LOG_FILE"
+      find data -maxdepth 3 -type f | sort | tee -a "$LOG_FILE" || true
+
+      echo "▶ Commit auto vers main" | tee -a "$LOG_FILE"
+      git config user.email "ci-bot@yourorg"
+      git config user.name "CI Data Bot"
+      git fetch origin main || true
+      # Se placer proprement sur main (créée si absente en local)
+      git checkout -B main origin/main || git checkout -B main
+      # Ajouter les données (adapte les patterns si besoin)
+      git add -A data/raw data/**/*.csv data/**/*.parquet || true
+      git commit -m "chore(data): update by ${CI_JOB_NAME} [skip ci]" || echo "Aucun changement à committer"
+      git push "https://oauth2:${REPO_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" main
+
   artifacts:
+    when: always
     paths:
-      - data/**/*.csv
+      - data/raw/*.tsv         # Eurostat
+      - data/raw/*.csv         # FRED CSV + merged
+      - data/raw/fred_*.json   # FRED JSON bruts
       - data/**/*.parquet
       - data/logs/*.log
     expire_in: 30 days
+
+stages: [run]
+
+# ---------- Eurostat ----------
+run_eurostat:
+  stage: run
+  extends: .default_job_template
+  variables:
+    SCRIPT: "src/data_ingestion/eurostat_pipeline.py"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "eurostat"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "eurostat"'
+      when: on_success
+    - when: never
+
+# ---------- FRED ----------
+run_fred:
+  stage: run
+  extends: .default_job_template
+  variables:
+    SCRIPT: "src/data_ingestion/fred_pipeline.py"
+    # FRED_API_KEY est lue par le script via os.getenv("FRED_API_KEY")
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "fred"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "fred"'
       when: on_success
     - when: never

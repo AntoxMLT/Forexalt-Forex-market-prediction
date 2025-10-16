@@ -31,7 +31,6 @@ import pandas as pd
 # Adjust this import to your actual module path:
 from data_ingestion import fred_pipeline as mod
 
-
 # ---------------------------------------------------------------------------
 # fetch_series_payload
 # ---------------------------------------------------------------------------
