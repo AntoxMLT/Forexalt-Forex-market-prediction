@@ -1,25 +1,10 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """
 Eurostat raw ingestion (TSV only).
 
-Overview
---------
-- Downloads Eurostat datasets via the SDMX 2.1 TSV endpoint (compressed).
-- Decompresses in-memory and writes **TSV only** into data/raw (no JSON sidecars).
-- Idempotent: reruns overwrite the same <code>.tsv file.
-- No transformations: this is a pure "bronze layer" ingestion.
-
-Run
----
-    # Exécuter une fois (comme aujourd'hui):
-    poetry run python "src/ingest/eurostat_ingest.py"
-
-    # Mode planifié interne (tous les jours à 23:00 Europe/Paris) :
-    poetry run python "src/ingest/eurostat_ingest.py" --daily
-
-    # Lancer tout de suite puis basculer en planification quotidienne :
-    poetry run python "src/ingest/eurostat_ingest.py" --daily --run-now
+- Downloads datasets from Eurostat's SDMX 2.1 TSV endpoint (compressed).
+- Decompresses in memory and writes a single <code>.tsv into data/raw.
+- Idempotent: each run overwrites the same TSV file.
+- No transforms: this is a bronze/raw ingestion.
 """
 
 from __future__ import annotations
@@ -28,33 +13,29 @@ import argparse
 import gzip
 import logging
 import shutil
+import signal
 import sys
 import time
-import signal
+from contextlib import ExitStack
 from dataclasses import dataclass
-from pathlib import Path
-from typing import List, Optional
 from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional, List
+
 from zoneinfo import ZoneInfo  # stdlib (Python 3.9+)
 
 import requests
 from requests import Response
 
-# =============================================================================
-# Config
-# =============================================================================
-
-# Project root = parent of "src"
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 RAW_DIR: Path = PROJECT_ROOT / "data" / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
-# Eurostat SDMX TSV endpoint (gzipped)
 EUROSTAT_SDMX_TSV_URL: str = (
     "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{code}?format=TSV&compressed=true"
 )
 
-# Datasets to fetch (add/remove as needed)
+
 DATASETS: List[str] = [
     "prc_hicp_manr",
     "tec00001",
@@ -65,20 +46,15 @@ DATASETS: List[str] = [
     "tps00203",
 ]
 
-# Networking
 DEFAULT_TIMEOUT: int = 120
 MAX_RETRIES: int = 3
 RETRY_BACKOFF_SECONDS: float = 1.5
 
-# Scheduling
-PARIS_TZ = ZoneInfo("Europe/Paris")
-DAILY_HOUR = 23
-DAILY_MINUTE = 0
-DAILY_SECOND = 0
+PARIS_TZ: ZoneInfo = ZoneInfo("Europe/Paris")
+DAILY_HOUR: int = 23
+DAILY_MINUTE: int = 0
+DAILY_SECOND: int = 0
 
-# =============================================================================
-# Logging
-# =============================================================================
 
 logging.basicConfig(
     level=logging.INFO,
@@ -87,27 +63,22 @@ logging.basicConfig(
 )
 logger = logging.getLogger("eurostat_ingest")
 
-# =============================================================================
-# Types
-# =============================================================================
 
 @dataclass(frozen=True)
 class TsvResult:
-    """Result path for the written TSV file."""
+    """Path to the written TSV file."""
     tsv_path: Path
 
-# =============================================================================
-# HTTP helpers
-# =============================================================================
 
 def _http_get(url: str, timeout: int = DEFAULT_TIMEOUT) -> Response:
-    """HTTP GET with basic error handling and timeouts."""
+    """Perform a GET request with streaming and raise on error."""
     resp: Response = requests.get(url, stream=True, timeout=timeout)
     resp.raise_for_status()
     return resp
 
+
 def _retrying_get(url: str) -> Response:
-    """GET with simple retry/backoff."""
+    """GET with simple retry/backoff for transient errors."""
     last_exc: Optional[Exception] = None
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -120,70 +91,63 @@ def _retrying_get(url: str) -> Response:
     assert last_exc is not None
     raise last_exc
 
-# =============================================================================
-# Core
-# =============================================================================
 
 def fetch_eurostat_tsv(code: str) -> TsvResult:
-    """
-    Download <code> as gzipped TSV from Eurostat, decompress in memory,
-    and write **TSV only** to data/raw/<code>.tsv.
-    """
-    url = EUROSTAT_SDMX_TSV_URL.format(code=code)
-    out = RAW_DIR / f"{code}.tsv"
+    """Download a gzipped TSV for `code`, decompress, and write `<code>.tsv`."""
+    url: str = EUROSTAT_SDMX_TSV_URL.format(code=code)
+    out_path: Path = RAW_DIR / f"{code}.tsv"
 
     logger.info("Downloading %s from %s", code, url)
-    resp = _retrying_get(url)
+    resp: Response = _retrying_get(url)
 
-    # Decompress gzip stream in-memory and write TSV
-    with gzip.GzipFile(fileobj=resp.raw) as gz, open(out, "wb") as f_out:
-        shutil.copyfileobj(gz, f_out)
+    with ExitStack() as stack:
+        stack.enter_context(resp)
+        with gzip.GzipFile(fileobj=resp.raw) as gz, out_path.open("wb") as f_out:
+            shutil.copyfileobj(gz, f_out)
 
-    logger.info("Wrote %s", out)
-    return TsvResult(tsv_path=out)
+    logger.info("Wrote %s", out_path)
+    return TsvResult(tsv_path=out_path)
+
 
 def run_once() -> None:
-    """Fetch all configured Eurostat datasets to TSV files (TSV only)."""
-    any_fail = False
+    """Fetch all configured datasets and write TSV files."""
+    any_fail: bool = False
     for code in DATASETS:
         try:
             fetch_eurostat_tsv(code)
-        except Exception as e:
+        except Exception as exc: 
             any_fail = True
-            logger.error("FAIL %s: %s", code, e)
+            logger.error("FAIL %s: %s", code, exc)
+
     if any_fail:
         logger.warning("Ingestion finished with errors")
     else:
         logger.info("Ingestion finished successfully")
 
-# =============================================================================
-# Internal scheduler (no external deps)
-# =============================================================================
 
-_STOP = False
+_STOP: bool = False
 
-def _handle_stop(signum, frame):
+
+def _handle_stop(signum: int, _frame: Optional[object]) -> None:
+    """Stop the loop cleanly after the current cycle."""
     global _STOP
-    logger.info("Received signal %s, stopping after current cycle...", signum)
+    logger.info("Received signal %s; stopping after current cycle.", signum)
     _STOP = True
 
+
 def _next_run_time(now: datetime) -> datetime:
-    """Return the next daily run datetime at 23:00 Europe/Paris (aware)."""
+    """Return the next daily run at 23:00 Europe/Paris (timezone-aware)."""
     assert now.tzinfo is not None
     candidate = now.replace(hour=DAILY_HOUR, minute=DAILY_MINUTE, second=DAILY_SECOND, microsecond=0)
     if now >= candidate:
         candidate = (candidate + timedelta(days=1)).replace(
             hour=DAILY_HOUR, minute=DAILY_MINUTE, second=DAILY_SECOND, microsecond=0
         )
-    # `candidate` is already timezone-aware (same tz as `now`)
     return candidate
 
+
 def run_daily_forever(run_now: bool = False) -> None:
-    """
-    Keep the process alive and run the ingestion every day at 23:00 Europe/Paris.
-    Optionally run immediately once before scheduling.
-    """
-    # Attach signal handlers for graceful shutdown
+    """Run once now (optional), then every day at 23:00 Europe/Paris."""
     signal.signal(signal.SIGINT, _handle_stop)
     signal.signal(signal.SIGTERM, _handle_stop)
 
@@ -197,12 +161,10 @@ def run_daily_forever(run_now: bool = False) -> None:
         now = datetime.now(PARIS_TZ)
         nxt = _next_run_time(now)
         sleep_sec = (nxt - now).total_seconds()
-        # Log a friendly ETA (minutes) and exact local timestamp
-        logger.info("Next run scheduled at %s (in ~%.1f minutes)", nxt.isoformat(), sleep_sec / 60.0)
+        logger.info("Next run at %s (in ~%.1f minutes)", nxt.isoformat(), sleep_sec / 60.0)
 
-        # Sleep in small chunks so we can react to signals
         remaining = sleep_sec
-        step = 5.0  # seconds
+        step = 5.0
         while remaining > 0 and not _STOP:
             t = min(step, remaining)
             time.sleep(t)
@@ -211,35 +173,35 @@ def run_daily_forever(run_now: bool = False) -> None:
         if _STOP:
             break
 
-        logger.info("Scheduler tick: running ingestion at %s", datetime.now(PARIS_TZ).isoformat())
+        logger.info("Scheduler tick at %s — starting ingestion.", datetime.now(PARIS_TZ).isoformat())
         run_once()
 
     logger.info("Scheduler stopped cleanly.")
 
-# =============================================================================
-# CLI
-# =============================================================================
-
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Eurostat TSV ingest (with optional daily scheduler).")
-    p.add_argument(
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description="Eurostat TSV ingest (with optional daily scheduler).")
+    parser.add_argument(
         "--daily",
         action="store_true",
-        help="Run as an internal scheduler that triggers every day at 23:00 Europe/Paris.",
+        help="Run every day at 23:00 Europe/Paris.",
     )
-    p.add_argument(
+    parser.add_argument(
         "--run-now",
         action="store_true",
-        help="When used with --daily, run once immediately, then schedule daily runs.",
+        help="With --daily, run once immediately before scheduling.",
     )
-    return p.parse_args()
+    return parser.parse_args()
+
 
 def main() -> None:
+    """CLI entrypoint."""
     args = parse_args()
     if args.daily:
         run_daily_forever(run_now=args.run_now)
     else:
         run_once()
+
 
 if __name__ == "__main__":
     main()

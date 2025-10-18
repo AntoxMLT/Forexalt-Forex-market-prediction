@@ -1,4 +1,3 @@
-# tests/ingest/test_fred_ingest.py
 """
 Simple, community-style pytest suite for your FRED ingest script.
 
@@ -28,12 +27,8 @@ import requests
 import pytest
 import pandas as pd
 
-# Adjust this import to your actual module path:
 from data_ingestion import fred_pipeline as mod
 
-# ---------------------------------------------------------------------------
-# fetch_series_payload
-# ---------------------------------------------------------------------------
 
 def test_fetch_series_payload_happy(monkeypatch):
     """
@@ -49,7 +44,6 @@ def test_fetch_series_payload_happy(monkeypatch):
         def json(self): return self._data
 
     def fake_get(url, params=None, timeout=None):
-        # Basic contract check
         assert url == mod.FRED_BASE_URL
         assert "series_id" in params and "api_key" in params
         return Resp(sample)
@@ -70,9 +64,6 @@ def test_fetch_series_payload_no_api_key(monkeypatch):
         mod.fetch_series_payload("FEDFUNDS", start="2015-01-01")
 
 
-# ---------------------------------------------------------------------------
-# write_raw_and_csv
-# ---------------------------------------------------------------------------
 
 def test_write_raw_and_csv_writes_files(monkeypatch, tmp_path: Path):
     """
@@ -126,10 +117,8 @@ def test_build_merged_daily_merges_series(monkeypatch, tmp_path: Path):
     assert out.exists()
 
     df = pd.read_csv(out, parse_dates=["date"]).set_index("date")
-    # We expect at least business days 2015-01-02 and 2015-01-05
     assert "FEDFUNDS" in df.columns and "DGS10" in df.columns
     assert float(df.loc[pd.Timestamp("2015-01-02"), "DGS10"]) == 2.0
-    # Forward-filled for 2015-01-05
     assert float(df.loc[pd.Timestamp("2015-01-05"), "DGS10"]) == 2.0
 
 
