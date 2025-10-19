@@ -1,37 +1,40 @@
-# 1️⃣ Use a lightweight official Python image
+# 1️⃣ Base légère
 FROM python:3.11-slim
 
-# 2️⃣ Install system dependencies
+# 2️⃣ Dépendances système (Poetry + Tk/Tcl + libs X pour tkinter/customtkinter)
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl git ca-certificates \
+ && apt-get install -y --no-install-recommends \
+      curl git ca-certificates \
+      python3-tk tk tcl \
+      libx11-6 libxext6 libxrender1 libxft2 libxinerama1 libxcursor1 libxrandr2 libxi6 libgl1 \
  && rm -rf /var/lib/apt/lists/*
 
-# 3️⃣ Set Poetry-related environment variables
+# 3️⃣ Envs Poetry
 ENV POETRY_VERSION=2.2.1 \
     POETRY_VIRTUALENVS_CREATE=false \
     POETRY_NO_INTERACTION=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PATH="/root/.local/bin:${PATH}"
 
-# 4️⃣ Upgrade pip and install Poetry
+# 4️⃣ Installer Poetry
 RUN python -m pip install --upgrade pip \
  && curl -sSL https://install.python-poetry.org | python -
 
-# 5️⃣ Set working directory
+# 5️⃣ Répertoire de travail
 WORKDIR /app
 
-# 6️⃣ Copy only dependency manifests first (better caching)
+ENV PYTHONPATH="/app/src"
+
+# 6️⃣ Copier uniquement les manifests d'abord (cache friendly)
 COPY pyproject.toml poetry.lock* ./
 
-# 7️⃣ Install dependencies (no-root since package-mode=false)
-RUN poetry install --no-root
+# 7️⃣ Synchroniser le lock si besoin puis installer les deps
+#    --no-update préserve les versions; si le lock est trop obsolète on fait un lock complet.
+RUN poetry lock --no-update || poetry lock \
+ && poetry install --no-root --no-ansi
 
-# 8️⃣ Copy the rest of the project
+# 8️⃣ Copier le reste du projet
 COPY . .
 
-# 9️⃣ (Optional) Run as a non-root user
-# RUN useradd -m appuser && chown -R appuser:appuser /app
-# USER appuser
-
-# 10️⃣ Default command (interactive shell)
+# 9️⃣ Commande par défaut (shell interactif)
 CMD ["bash"]
