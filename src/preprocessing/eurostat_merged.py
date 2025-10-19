@@ -1,4 +1,3 @@
-# src/preprocessing/eurostat_merged.py
 from __future__ import annotations
 
 import logging
@@ -18,13 +17,12 @@ OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 FILES: List[str] = [
     "prc_hicp_manr.tsv",
     "tec00001.tsv",
-    "teiis080.tsv",
-    "teimf040.tsv",
-    "teimf050.tsv",
-    "tps00203.tsv",
-]
+    "irt_lt_mcby_m.tsv",
+    "irt_st_m.tsv",
+    "sts_inpr_m.tsv",
+    "sts_trtu_m.tsv",
+    "tps00203.tsv",]
 
-# Preferred geo codes ordered by priority
 PREFERRED_GEOS: List[str] = ["EU27_2020", "EA20", "EA19", "EU28", "FR"]
 
 
@@ -74,12 +72,11 @@ def _pick_geo_row(df: pd.DataFrame) -> pd.Series:
     Works with Eurostat 'wide' tables where the first column is keys.
     """
     key_col = df.columns[0]
-    # Try preferred geos
     for g in PREFERRED_GEOS:
         hit = df[df[key_col].astype(str).str.contains(fr"\b{re.escape(g)}\b", na=False)]
         if not hit.empty:
             return hit.iloc[0]
-    # Fallback to first row with at least one non-missing value date-wise
+    
     date_cols = df.columns[1:]
     mask = df[date_cols].apply(lambda row: row.astype(str).str.strip().ne(":").any(), axis=1)
     fallback = df[mask]
@@ -95,38 +92,34 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
         logging.warning("Missing file (skipped): %s", tsv_name)
         return pd.DataFrame(columns=["date", col_name_from(tsv_name)])
 
-    # Read wide table (tabs). Do not preselect columns.
+    
     df = pd.read_csv(path, sep="\t", dtype=str)
     if df.empty or df.shape[1] < 2:
         logging.warning("Empty or malformed TSV (skipped): %s", tsv_name)
         return pd.DataFrame(columns=["date", col_name_from(tsv_name)])
 
-    # Pick one row (geo) to build a single time series
+    
     row = _pick_geo_row(df)
 
-    # Build a long series: melt row into (date, value)
+    
     key_col = df.columns[0]
     data = row.drop(labels=[key_col]).to_frame(name="raw").reset_index()
     data = data.rename(columns={"index": "date"})
     data["date"] = data["date"].map(_parse_date_label)
     data = data.dropna(subset=["date"])
 
-    # Clean values
     data["value"] = data["raw"].map(_clean_value)
     data = data.drop(columns=["raw"])
     data = data.dropna(subset=["value"])
 
-    # Daily rows (YYYY-MM-DD) vs monthly (YYYY-MM) or yearly (YYYY-01)
     is_day = data["date"].str.len() == 10
     is_month = data["date"].str.len() == 7
 
-    daily = (
-        data[is_day]
+    daily = (data[is_day]
         .assign(date=lambda x: pd.to_datetime(x["date"], format="%Y-%m-%d", errors="coerce"))
-        .dropna(subset=["date"])
-    )
+        .dropna(subset=["date"]))
 
-    # Expand monthly-like values to all days of the month
+    
     monthly_like = data[is_month]
     expanded: list[pd.DataFrame] = []
     for dm, v in zip(monthly_like["date"], monthly_like["value"]):
@@ -136,18 +129,14 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
         days = pd.date_range(start, start + pd.offsets.MonthEnd(0), freq="D")
         expanded.append(pd.DataFrame({"date": days, "value": v}))
 
-    monthly_expanded = (
-        pd.concat(expanded, ignore_index=True)
+    monthly_expanded = (pd.concat(expanded, ignore_index=True)
         if expanded
-        else pd.DataFrame(columns=["date", "value"])
-    )
+        else pd.DataFrame(columns=["date", "value"]))
 
     series = pd.concat([daily[["date", "value"]], monthly_expanded], ignore_index=True)
-    series = (
-        series.groupby("date", as_index=False, sort=True)
+    series = (series.groupby("date", as_index=False, sort=True)
         .agg(value=("value", "last"))
-        .rename(columns={"value": col_name_from(tsv_name)})
-    )
+        .rename(columns={"value": col_name_from(tsv_name)}))
     return series
 
 
