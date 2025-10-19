@@ -1,5 +1,8 @@
+from interface.app import ForexDesk
+
 def main():
-    print("MDP-AS-M2-SEP is ready!")
+    app = ForexDesk()
+    app.mainloop()
 
 if __name__ == "__main__":
     main()
