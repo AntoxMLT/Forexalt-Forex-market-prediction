@@ -42,7 +42,8 @@ class PagePrediction(ctk.CTkFrame):
         self.spinner.stop(); self.spinner.pack_forget(); self.status.configure(text=msg)
 
     def on_predict(self):
-        # lire UI dans le thread principal
+        
+        
         try: H = int(self.horizon.get())
         except: H = 1
         try: amount = float(self.amount.get())

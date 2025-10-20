@@ -7,11 +7,11 @@ class PageAccueil(ctk.CTkFrame):
         super().__init__(master, **kw)
         self.controller = controller
 
-        # ---------- ENTÊTE ----------
+        
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=24, pady=(22, 0))
 
-        # Logo (optionnel si fichier introuvable)
+        
         self._logo_img = None
         try:
             img = Image.open("src/interface/assets/logo.png")
@@ -25,18 +25,18 @@ class PageAccueil(ctk.CTkFrame):
             font=("Arial Black", 26), text_color="#2A8C55"
         ).pack(side="left")
 
-        # ---------- CARTE DE PRÉSENTATION ----------
+    
         card = ctk.CTkFrame(self, fg_color="white")
         card.pack(fill="both", expand=True, padx=24, pady=18)
 
         intro = (
             "Bienvenue sur ForeXalt \n\n"
             "Cette application démo vous permet de :\n"
-            "• Consulter le taux USD/EUR (à partir de EURUSD=X inversé)\n"
+            "• Consulter le taux USD/EUR \n"
             "• Lancer une prédiction *démo* (probabilité de hausse + P&L attendu)\n\n"
             "Notes :\n"
             "- Données marché via Yahoo Finance (yfinance)\n"
-            "- Prédiction actuelle = démonstration (résultat fixe), pas un conseil d’investissement"
+            "- Prédiction actuelle = démonstration (résultat fixe)"
         )
 
         txt = ctk.CTkTextbox(card, wrap="word", fg_color="white", text_color="#1a1a1a", height=260)

@@ -1,12 +1,9 @@
-# src/interface/app.py
 import queue, customtkinter as ctk
 from PIL import Image
 
-# ⬇️ change ici
 from interface.accueil import PageAccueil
 from interface.taux import PageTaux
 from interface.prediction import PagePrediction
-# ⬆️
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("green")
@@ -33,8 +30,7 @@ class ForexDesk(ctk.CTk):
                 hover_color=("#eee" if active else "#207244"),
                 font=("Arial Bold", 14), anchor="w", command=cmd
             )
-
-        # ⬇️ "Accueil" au lieu de "Description"
+        
         self.btn_home = nav_btn("Accueil", lambda: self.show_page("home"), active=True)
         self.btn_home.pack(anchor="center", ipady=5, pady=(40, 0), fill="x", padx=10)
 
@@ -47,7 +43,6 @@ class ForexDesk(ctk.CTk):
         self.container = ctk.CTkFrame(self, fg_color="#F5F6F8", corner_radius=0)
         self.container.pack(side="left", fill="both", expand=True)
 
-        # ⬇️ map des pages (home/taux/pred)
         self.pages = {
             "home": PageAccueil(self.container, self, fg_color="#F5F6F8"),
             "taux": PageTaux(self.container, self, fg_color="#F5F6F8"),
@@ -66,7 +61,7 @@ class ForexDesk(ctk.CTk):
                 text_color=("#2A8C55" if active else "white"),
                 hover_color=("#eee" if active else "#207244"),
             )
-        # ⬇️ ajuste les états
+            
         set_active(self.btn_home, key=="home")
         set_active(self.btn_rate, key=="taux")
         set_active(self.btn_pred, key=="pred")
