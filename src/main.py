@@ -1,4 +1,4 @@
-from interface.app import ForexDesk
+from .interface.app import ForexDesk
 
 def main():
     app = ForexDesk()

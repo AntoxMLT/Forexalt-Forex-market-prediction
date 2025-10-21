@@ -1,9 +1,10 @@
-import queue, customtkinter as ctk
+import customtkinter as ctk
+import queue 
 from PIL import Image
 
-from interface.accueil import PageAccueil
-from interface.taux import PageTaux
-from interface.prediction import PagePrediction
+from .accueil import PageAccueil
+from .taux import PageTaux
+from .prediction import PagePrediction
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("green")
@@ -51,7 +52,7 @@ class ForexDesk(ctk.CTk):
         for p in self.pages.values():
             p.place(relx=0, rely=0, relwidth=1, relheight=1)
         self.current = None
-        self.show_page("home")   # ⬅️ démarre sur Accueil
+        self.show_page("home")  
 
     def show_page(self, key):
         page = self.pages[key]; page.lift(); self.current = page
