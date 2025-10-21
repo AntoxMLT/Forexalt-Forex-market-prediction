@@ -1,11 +1,3 @@
-"""
-Eurostat TSV ingestion (raw/bronze).
-
-- Downloads SDMX 2.1 TSV (gzip) from Eurostat into data/raw.
-- Overwrites the same <code>.tsv on each run (idempotent).
-- For heavy tables, splits time windows and merges in wide format (dates as columns).
-"""
-
 from __future__ import annotations
 import argparse
 import gzip

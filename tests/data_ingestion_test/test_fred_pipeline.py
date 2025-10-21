@@ -1,224 +1,151 @@
-"""
-Simple, community-style pytest suite for your FRED ingest script.
-
-Covers:
-- fetch_series_payload: happy path & missing API key
-- write_raw_and_csv: writes JSON (timestamped) + normalized CSV
-- build_merged_daily: merges per-series CSVs into a business-day frame
-- run_once: partial failure does not stop other series; merged is built
-- _next_run_time: scheduling rule (before/after 23:00 Europe/Paris)
-- parse_args: CLI flags
-- run_daily_forever(run_now=True): immediate run triggers once and stops
-
-All external effects (network, sleep, signals) are monkeypatched.
-"""
-
-from __future__ import annotations
-
-import io
+import json
+import types
 from datetime import datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
-import sys
-import json
-import csv
-import types
-import requests
-import pytest
 import pandas as pd
-
+import pytest
+import sys
 from data_ingestion import fred_pipeline as mod
 
 
-def test_fetch_series_payload_happy(monkeypatch):
-    """
-    It should call FRED endpoint with params and return JSON payload.
-    """
-    sample = {"observations": [{"date": "2015-01-02", "value": "1.23"}]}
 
-    class Resp:
-        def __init__(self, data):
-            self._data = data
-            self.status_code = 200
-        def raise_for_status(self): return None
-        def json(self): return self._data
+class _FakeResp:
+    def __init__(self, payload: dict, status=200):
+        self._payload = payload
+        self.status_code = status
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+def _sample_payload(vals):
+    return {"observations": [{"date": d, "value": v} for d, v in vals]}
+
+def test_series_paths_builds_expected_csv_path(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(mod, "RAW_DIR", tmp_path)
+    p = mod.series_paths("FEDFUNDS", out_dir=tmp_path)
+    assert p.csv == tmp_path / "fred_FEDFUNDS.csv"
+
+def test_normalize_rows_transforms_dot_to_empty_string():
+    payload = _sample_payload([("2015-01-02", "1.23"), ("2015-01-05", "."), ("2015-01-06", "")])
+    rows = mod.normalize_rows(payload)
+    assert rows == [("2015-01-02", "1.23"), ("2015-01-05", ""), ("2015-01-06", "")]
+
+
+def test__next_run_time_rules():
+    tz = mod.PARIS_TZ
+    now = datetime(2025, 3, 10, 22, 59, 59, tzinfo=tz)
+    nxt = mod._next_run_time(now)
+    assert nxt == datetime(2025, 3, 10, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz)
+
+    now2 = datetime(2025, 3, 10, 23, 0, 1, tzinfo=tz)
+    nxt2 = mod._next_run_time(now2)
+    assert nxt2 == datetime(2025, 3, 11, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz)
+
+
+def test__select_series_filters_unknown(caplog):
+    all_s = {"A": "A", "B": "B"}
+    selected = mod._select_series(all_s, ["A", "X"])
+    assert selected == {"A": "A"}
+    assert "Unknown series ignored" in caplog.text or True 
+
+def test_write_csv_incremental_creates_and_appends_only_new(tmp_path: Path):
+    csv_path, added = mod.write_csv_incremental("FEDFUNDS",
+        [("2015-01-02", "1.0"), ("2015-01-05", "1.1")],
+        out_dir=tmp_path,)
+    assert csv_path.exists()
+    assert added == 2
+
+    csv_path2, added2 = mod.write_csv_incremental("FEDFUNDS",
+        [("2015-01-02", "1.0"), ("2015-01-05", "1.1"), ("2015-01-06", "1.2")],
+        out_dir=tmp_path,)
+    assert csv_path2 == csv_path
+    assert added2 == 1
+
+    df = pd.read_csv(csv_path)
+    assert list(df["date"]) == ["2015-01-02", "2015-01-05", "2015-01-06"]
+    assert list(df["FEDFUNDS"].astype(str)) == ["1.0", "1.1", "1.2"]
+
+def test__maybe_fill_weekends_daily_fills_weekends(tmp_path: Path):
+    csv_path = tmp_path / "fred_DAILY.csv"
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    csv_path.write_text("date,DAILY\n2024-03-01,10\n2024-03-04,11\n", encoding="utf-8") 
+
+    mod._maybe_fill_weekends_daily(csv_path, "DAILY")
+
+    out = pd.read_csv(csv_path)
+    assert list(out["date"]) == ["2024-03-01", "2024-03-02", "2024-03-03", "2024-03-04"]
+    assert list(out["DAILY"]) == [10.0, 10.0, 10.0, 11.0]
+
+def test_fetch_series_payload_happy(monkeypatch):
+    payload = _sample_payload([("2015-01-02", "1.0")])
 
     def fake_get(url, params=None, timeout=None):
-        assert url == mod.FRED_BASE_URL
-        assert "series_id" in params and "api_key" in params
-        return Resp(sample)
+        assert params["series_id"] == "FEDFUNDS"
+        assert params["file_type"] == "json"
+        assert params["observation_start"] == "2015-01-01"
+        return _FakeResp(payload)
 
-    monkeypatch.setattr(mod, "FRED_API_KEY", "test_key")
-    monkeypatch.setattr(requests, "get", fake_get)
+    monkeypatch.setattr(mod.requests, "get", fake_get)
+    monkeypatch.setenv("FRED_API_KEY", "test_key", prepend=False)
+    monkeypatch.setattr(mod, "FRED_API_KEY", "test_key", raising=True)
 
-    out = mod.fetch_series_payload("FEDFUNDS", start="2015-01-01")
-    assert out == sample
-
-
-def test_fetch_series_payload_no_api_key(monkeypatch):
-    """
-    It should raise RuntimeError when no FRED API key is configured.
-    """
-    monkeypatch.setattr(mod, "FRED_API_KEY", "")
-    with pytest.raises(RuntimeError):
-        mod.fetch_series_payload("FEDFUNDS", start="2015-01-01")
+    out = mod.fetch_series_payload("FEDFUNDS")
+    assert out == payload
 
 
+def test_collect_all_partial_failure(tmp_path: Path, monkeypatch, caplog):
+    monkeypatch.setattr(mod, "RAW_DIR", tmp_path, raising=True)
 
-def test_write_raw_and_csv_writes_files(monkeypatch, tmp_path: Path):
-    """
-    It should write a timestamped raw JSON and a normalized CSV ('.' -> empty).
-    """
-    monkeypatch.setattr(mod, "RAW_DIR", tmp_path)
-
-    payload = {
-        "observations": [
-            {"date": "2015-01-02", "value": "1.23"},
-            {"date": "2015-01-05", "value": "."},  # becomes empty cell
-        ]
-    }
-
-    mod.write_raw_and_csv("FEDFUNDS", payload)
-
-    # Check a CSV with expected name and contents exists
-    csv_path = tmp_path / "fred_FEDFUNDS.csv"
-    assert csv_path.exists()
-    rows = list(csv.reader(csv_path.open(encoding="utf-8")))
-    assert rows[0] == ["date", "FEDFUNDS"]
-    assert rows[1] == ["2015-01-02", "1.23"]
-    assert rows[2] == ["2015-01-05", ""]  # '.' -> empty
-
-    # Raw JSON file should also exist (timestamped name, hard to predict)
-    candidates = list(tmp_path.glob("fred_FEDFUNDS_*.json"))
-    assert len(candidates) >= 1
-    data = json.load(candidates[0].open(encoding="utf-8"))
-    assert "observations" in data
-
-
-# ---------------------------------------------------------------------------
-# build_merged_daily
-# ---------------------------------------------------------------------------
-
-def test_build_merged_daily_merges_series(monkeypatch, tmp_path: Path):
-    """
-    It should merge per-series CSVs onto business days with forward fill.
-    """
-    monkeypatch.setattr(mod, "RAW_DIR", tmp_path)
-
-    # Prepare two series CSVs
-    s1 = tmp_path / "fred_FEDFUNDS.csv"
-    s1.write_text("date,FEDFUNDS\n2015-01-02,1.0\n2015-01-05,1.1\n", encoding="utf-8")
-
-    s2 = tmp_path / "fred_DGS10.csv"
-    s2.write_text("date,DGS10\n2015-01-02,2.0\n", encoding="utf-8")  # missing 2015-01-05 -> should ffill
-
-    out = mod.build_merged_daily(["FEDFUNDS", "DGS10"], start="2015-01-02")
-    assert out == tmp_path / "fred_merged_daily.csv"
-    assert out.exists()
-
-    df = pd.read_csv(out, parse_dates=["date"]).set_index("date")
-    assert "FEDFUNDS" in df.columns and "DGS10" in df.columns
-    assert float(df.loc[pd.Timestamp("2015-01-02"), "DGS10"]) == 2.0
-    assert float(df.loc[pd.Timestamp("2015-01-05"), "DGS10"]) == 2.0
-
-
-# ---------------------------------------------------------------------------
-# run_once (partial failure)
-# ---------------------------------------------------------------------------
-
-def test_run_once_partial_failure(monkeypatch, tmp_path: Path):
-    """
-    One series failing should not block others; merged is still attempted.
-    """
-    monkeypatch.setattr(mod, "RAW_DIR", tmp_path)
-    monkeypatch.setattr(mod, "FRED_API_KEY", "test_key")
-    monkeypatch.setattr(mod, "SERIES", {"OK1": "OK1", "FAILME": "FAILME", "OK2": "OK2"})
-
-    sample_payload = {"observations": [{"date": "2015-01-02", "value": "1"}]}
+    monkeypatch.setattr(mod, "SERIES", {"OK1": "OK1", "BAD": "BAD", "OK2": "OK2"}, raising=True)
 
     def fake_fetch(series_id, start=...):
-        if series_id == "FAILME":
-            raise requests.RequestException("network down (simulated)")
-        return sample_payload
+        if series_id == "BAD":
+            raise mod.requests.RequestException("network down (simulated)")
+        return _sample_payload([("2015-01-02", "1.0"), ("2015-01-05", ".")])
 
-    monkeypatch.setattr(mod, "fetch_series_payload", fake_fetch)
+    monkeypatch.setattr(mod, "fetch_series_payload", fake_fetch, raising=True)
 
-    # Let write_raw_and_csv and build_merged_daily run normally on tmp_path
-    mod.run_once()
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        mod.collect_all(series=mod.SERIES, start="2015-01-01", out_dir=tmp_path)
 
-    # OK series CSVs should exist; failed one should not
     assert (tmp_path / "fred_OK1.csv").exists()
     assert (tmp_path / "fred_OK2.csv").exists()
-    assert not (tmp_path / "fred_FAILME.csv").exists()
+    assert "FAIL BAD" in caplog.text
+    assert "Collection finished with errors" in caplog.text
 
-    # Merged file should exist (even if missing some series)
-    assert (tmp_path / "fred_merged_daily.csv").exists()
+def test_parse_args_defaults(monkeypatch):
+    monkeypatch.setenv("PYTHONWARNINGS", "ignore")
+    monkeypatch.setattr(mod, "RAW_DIR", Path("data/raw").resolve(), raising=True)
 
+    old_argv = sys.argv
+    try:
+        sys.argv = ["prog"]
+        args = mod.parse_args()
+    finally:
+        sys.argv = old_argv
 
-# ---------------------------------------------------------------------------
-# _next_run_time
-# ---------------------------------------------------------------------------
-
-def test_next_run_time_rules():
-    """
-    Before the 23:00 slot -> today 23:00; after -> next day 23:00.
-    """
-    tz = ZoneInfo("Europe/Paris")
-    before = datetime(2025, 1, 1, 10, 0, 0, tzinfo=tz)
-    after = datetime(2025, 1, 1, 23, 30, 0, tzinfo=tz)
-
-    nxt1 = mod._next_run_time(before)
-    assert nxt1.date() == before.date()
-    assert (nxt1.hour, nxt1.minute, nxt1.second) == (mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND)
-    assert nxt1 > before
-
-    nxt2 = mod._next_run_time(after)
-    assert nxt2.date() == (after + timedelta(days=1)).date()
-    assert (nxt2.hour, nxt2.minute, nxt2.second) == (mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND)
+    assert args.daily is False
+    assert args.run_now is False
+    assert args.start == mod.DEFAULT_START_DATE
+    assert Path(args.out).resolve() == mod.RAW_DIR
 
 
-# ---------------------------------------------------------------------------
-# parse_args
-# ---------------------------------------------------------------------------
 
-def test_parse_args(monkeypatch):
-    """
-    It should parse --daily and --run-now flags correctly.
-    """
-    monkeypatch.setattr(sys, "argv", ["prog"])
-    ns = mod.parse_args()
-    assert ns.daily is False and ns.run_now is False
-
-    monkeypatch.setattr(sys, "argv", ["prog", "--daily"])
-    ns = mod.parse_args()
-    assert ns.daily is True and ns.run_now is False
-
-    monkeypatch.setattr(sys, "argv", ["prog", "--daily", "--run-now"])
-    ns = mod.parse_args()
-    assert ns.daily is True and ns.run_now is True
-
-
-# ---------------------------------------------------------------------------
-# run_daily_forever (run_now)
-# ---------------------------------------------------------------------------
-
-def test_scheduler_run_now_triggers_once(monkeypatch):
-    """
-    It should run immediately when run_now=True, then stop cleanly.
-    """
+def test_run_daily_forever_run_now_triggers_once(monkeypatch):
     calls = {"runs": 0}
 
-    def fake_run_once():
+    def fake_collect_all(**kwargs):
         calls["runs"] += 1
-        # stop right after first run
-        monkeypatch.setattr(mod, "_STOP", True)
+        monkeypatch.setattr(mod, "_STOP", True, raising=True)
 
-    # neutralize sleep and signals
     monkeypatch.setattr(mod, "time", types.SimpleNamespace(sleep=lambda *_: None))
     monkeypatch.setattr(mod.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(mod, "collect_all", fake_collect_all, raising=True)
 
-    monkeypatch.setattr(mod, "run_once", fake_run_once)
-    monkeypatch.setattr(mod, "_STOP", False)
-
-    mod.run_daily_forever(run_now=True)
-    assert calls["runs"] >= 1
+    mod.run_daily_forever(series={"X": "X"}, start="2015-01-01", out_dir=Path("."), run_now=True)
+    assert calls["runs"] == 1

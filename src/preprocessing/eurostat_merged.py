@@ -26,11 +26,20 @@ FILES: List[str] = [
 PREFERRED_GEOS: List[str] = ["EU27_2020", "EA20", "EA19", "EU28", "FR"]
 
 
-def col_name_from(filename: str) -> str:
-    """Return a series column name derived from filename.
-    Falls back to the stem of the filename.
+def col_name_from(path: str) -> str:
     """
-    return Path(filename).stem
+    'folder/tec00001.tsv' -> 'tec00001'
+    'prc_hicp_manr.tsv'   -> 'prc_hicp_manr'
+    'x.Y.Z'               -> 'Z'
+    """
+    fname = path.replace("\\", "/").split("/")[-1]
+    if "." in fname:
+        base, ext = fname.rsplit(".", 1)
+        if ext.lower() in {"tsv", "csv", "txt", "gz"}:
+            fname = base                                  
+    return fname.split(".")[-1]                            
+
+
 
 
 def _parse_date_label(lbl: str) -> Optional[str]:

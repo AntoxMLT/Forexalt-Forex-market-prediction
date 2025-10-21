@@ -164,9 +164,9 @@ def save() -> None:
 
     wide = merge_wide(FILES)
     wide = wide[wide["date"] >= "2015-01-01"]
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     wide.to_csv(OUT_PATH, index=False)
     logging.info("Wrote: %s", OUT_PATH)
-
 
 if __name__ == "__main__":
     save()
