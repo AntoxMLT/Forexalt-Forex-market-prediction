@@ -1,13 +1,18 @@
 [project]
-name = "mdp-as-m2-sep"
+name = "FOREXALT"
 version = "0.1.0"
 description = ""
-authors = [
-    {name = "Ismael Madou",email = "ismael.madou-gagi-grema@etudiant.univ-reims.fr"}
-]
+
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "pandas (>=2.3.3,<3.0.0)",
+    "fredapi (>=0.5.2,<0.6.0)",
+    "pyarrow (>=21.0.0,<22.0.0)",
+    "requests (>=2.32.5,<3.0.0)",
+    "eurostatapiclient (>=0.3.0,<0.4.0)",
+    "eurostat (>=1.1.1,<2.0.0)",
+    "openpyxl (>=3.1.5,<4.0.0)"
 ]
 
 
@@ -15,10 +20,14 @@ dependencies = [
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
+
 [tool.poetry]
 package-mode = false
 [dependency-groups]
 dev = [
     "ruff (>=0.13.3,<0.14.0)",
-    "pytest (>=8.4.2,<9.0.0)"
+    "pytest (>=8.4.2,<9.0.0)",
+    "ipykernel (>=6.30.1,<7.0.0)",
+    "pytest-cov (>=7.0.0,<8.0.0)"
 ]
+
