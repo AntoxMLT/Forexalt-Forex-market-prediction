@@ -1,37 +1,36 @@
-[project]
-name = "mdp-as-m2-sep"
+[tool.poetry]
+name = "forexalt"
 version = "0.1.0"
 description = ""
 readme = "README.md"
-requires-python = ">=3.10"
+authors = ["Enzo Potié <ton@mail>"] # optionnel
+# adapte si tu veux 3.11 strictement
+# sinon laisse comme dans ton Dockerfile python:3.11-slim
+# et mets ">=3.11,<3.12"
+# ou garde ta contrainte existante:
+# python = ">=3.10,<3.12"
 
-dependencies = [
-    "pandas (>=2.3.3,<3.0.0)",
-    "pyarrow (>=21.0.0,<22.0.0)",
-    "requests (>=2.32.5,<3.0.0)",
-    "openpyxl (>=3.1.5,<4.0.0)",
-    "fredapi (>=0.5.2,<0.6.0)",
-    "eurostatapiclient (>=0.3.0,<0.4.0)",
-    "eurostat (>=1.1.1,<2.0.0)",
-    "numpy (>=1.26,<3.0)",             
-    "yfinance (>=0.2.40,<0.3.0)",      
-    "matplotlib (>=3.8,<3.10)",        
-    "scikit-learn (>=1.4,<2.0)",       
-    "pillow (>=10.3,<12.0)",           
-    "customtkinter (>=5.2.2,<6.0.0)",
-    "CTkTable (>=1.1,<2.0)"
-]
+[tool.poetry.dependencies]
+python = ">=3.11,<3.12"
+pandas = ">=2.3.3,<3.0.0"
+pyarrow = ">=21.0.0,<22.0.0"
+requests = ">=2.32.5,<3.0.0"
+openpyxl = ">=3.1.5,<4.0.0"
+fredapi = ">=0.5.2,<0.6.0"
+eurostatapiclient = ">=0.3.0,<0.4.0"
+eurostat = ">=1.1.1,<2.0.0"
+numpy = ">=1.26,<3.0"
+yfinance = ">=0.2.40,<0.3.0"
+matplotlib = ">=3.8,<3.10"
+scikit-learn = ">=1.4,<2.0"
+pillow = ">=10.3,<12.0"
+customtkinter = ">=5.2.2,<6.0.0"
+CTkTable = ">=1.1,<2.0"
+plotly = ">=5.20,<6.0"
+
+[tool.poetry.group.dev.dependencies]
+# mets ici tes libs de dev si besoin (pytest, black, etc.)
 
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
+requires = ["poetry-core>=1.7.0"]
 build-backend = "poetry.core.masonry.api"
-
-[tool.poetry]
-package-mode = false
-
-[dependency-groups]
-dev = [
-    "ruff (>=0.13.3,<0.14.0)",
-    "pytest (>=8.4.2,<9.0.0)",
-    "ipykernel (>=6.30.1,<7.0.0)"
-]
