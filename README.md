@@ -30,6 +30,7 @@ docker run --rm -it mdp-app
 ## Run your Python ("main") script via Poetry: **
 ```bash
 docker run --rm -it mdp-app bash -lc "poetry run python src/main.py"
+```
 
 ---
 
