@@ -33,7 +33,7 @@ docker run --rm -it mdp-app bash -lc "poetry run python src/main.py"
 
 
 
-## Repository structure 🗃️
+# Repository structure 🗃️
 
 The repository is structured as follows : 
 
