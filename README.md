@@ -31,7 +31,7 @@ docker run --rm -it mdp-app
 ```bash
 docker run --rm -it mdp-app bash -lc "poetry run python src/main.py"
 
-
+---
 
 # Repository structure 🗃️
 
