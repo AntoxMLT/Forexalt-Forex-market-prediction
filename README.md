@@ -1,7 +1,11 @@
 # **ForeXalt**
 
 
+## Project goals 🎯
 
+Predicting exchange rates using fundamental economic data.
+Providing users with a quantitative tool based on fundamental analysis, as an alternative to technical (chartist) analysis.
+Offering a data-driven framework for managing currency risk based on the model's forecasts.
 
 
 # 🚀 Run the Project with Docker (SIMPLE GUIDE)
@@ -27,7 +31,52 @@ docker run --rm -it mdp-app
 ```bash
 docker run --rm -it mdp-app bash -lc "poetry run python src/main.py"
 
-# 🤝 Authors and acknowledgment
+
+
+## Repository structure 🗃️
+
+The repository is structured as follows : 
+
+- **'data/'** 📂
+    - Contains the datasets used for the project.
+        - **'raw/' ** 📂 : Original datasets dowloaded from FRED ans Eurostat API
+        - **'processed/'** 📂 : cleaned and harmonized datasets ready for modeling
+- **'documents/'** 📂
+    - Includes documentation related to the project
+    - 'Report.docx' : Editable documentation detailing our product
+    - 'roadmap.pdf' : The planning of this project
+    - 'customer_presentation_sprint_1.pptx' : Presentation slides for the first sprint review
+    - 'logigramme.png' : Diagram illustrating the interface logic
+- **'src/'** 📂
+    - Contains Python scripts for ForeXalt project.
+    - **'analysis/'** 📂 : Scripts for exploratory data analysis and visualization
+    - **'data_ingestion/'** 📂 : Scripts for API calls, data extraction and storage
+    - **'interface/'** 📂 : Dashboard and visualisation layer for end users
+    - **'models/'** 📂 : Machine leaning models and prideiction logic
+    - **'preprocessing/'** 📂 : Data cleaning, transformation and feature engineering
+    - '__init__.py' : Module initializer
+    - 'main.py' : Main entry to run the app
+- **'tests/'** 📂 
+    - Contains unit tests to ensure code reliability and robustness.
+    - **'data_ingestion/'** 📂 : Tests for data collection and API connection
+    - **'models/'** 📂 : Tests for model training and evaluation
+    - **'preprocessing/'** 📂 : Tests for data transformation functions
+    - 'conftest.py' : Shared pytest configurationand fixtures
+    - 'main_test.py' : Tests the core functionalities in 'main.py'
+
+- **'.dockerignore'** : Files excluded from Docker build context
+- **'.gitattributes'** : Git configuration for consistent line endings and diffs
+- **'.gitignore'** : Ignore temporary and environment-specific files
+- **'gitlab-ci.yml'** : GitLab CI/CD configuration for automated testing and deployment
+- **'Dockerfile'** : Docker image definition
+- **'docker-compose.yml'** : Multi-container setup for local development
+- **'README.md'** : A document describing the project's organization and usage
+- **'poetry.lock'** : Locked dependencies (ensures reproducible environments)
+- **'pyproject.toml'** : Project configuration and dependency management (Poetry)
+- **'pytest.ini'** : Pytest configuration file
+
+
+## 🤝 Authors and acknowledgment
 
 The application was developed by students of the Master's program in « Statistique pour l’Évaluation et la Prévision » at the University of Reims Champagne-Ardenne, Class of 2025–2026. Below are the contributors and their respective roles :  
 - **MADOU GAGI GREMA Ismael** (M2 APE)  : Data Engineer
