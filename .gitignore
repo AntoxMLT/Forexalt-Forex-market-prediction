@@ -25,6 +25,15 @@ dist/
 .coverage.*
 htmlcov/
 
+<<<<<<< HEAD
+=======
+# Jupyter
+.ipynb_checkpoints/
+
+# NE JAMAIS VERSIONNER LES DONNÉES BRUTES OU TRAITÉES
+data/
+
+>>>>>>> f575794 (set-up project)
 # Editors / OS
 .vscode/
 .idea/
