@@ -43,10 +43,10 @@ The repository is structured as follows :
         - **'processed/'** 📂 : cleaned and harmonized datasets ready for modeling
 - **`documents/`** 📂
     - Includes documentation related to the project
-        - `Report.docx` : Editable documentation detailing our product
-        - `roadmap.pdf` : The planning of this project
-        - `customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
-        - `logigramme.png` : Diagram illustrating the interface logic
+        - `report_forexalt.docx` : Editable documentation detailing our product
+        - `roadmap_forexalt.pdf` : The planning of this project
+        - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
+        - `logigramme_forexalt.png` : Diagram illustrating the interface logic
 - **`src/`** 📂
     - Contains Python scripts for ForeXalt project.
         - **`analysis/`** 📂 : Scripts for exploratory data analysis and visualization
