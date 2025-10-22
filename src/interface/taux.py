@@ -42,7 +42,7 @@ class PageTaux(ctk.CTkFrame):
         self.spinner.stop(); self.spinner.pack_forget(); self.status.configure(text=msg)
 
     def on_fetch(self):
-        itv = self.interval.get(); days = int(self.days.get())   # LECTURE UI dans le thread principal
+        itv = self.interval.get(); days = int(self.days.get())   
         self.btn_fetch.configure(state="disabled"); self.start_spinner("Chargement…")
         threading.Thread(target=self._fetch_worker, args=(itv, days), daemon=True).start()
         self.after(100, self._poll_queue)
