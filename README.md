@@ -83,7 +83,7 @@ The repository is structured as follows :
 
 | **Variables** | **Full name** | **Frequency** | **Dtype** | **Unit/Nature** |
 | ------ | ------ | ------ | ------ | ------ |
-| **DEXUSEU** | EUR/USD Exchange Rate | Exchange rate between the U.S. dollar and the euro | Daily | Numeric (float) | Rate (value of 1 EUR in USD) |
+| **DEXUSEU** | EUR/USD Exchange Rate | Daily | Numeric (float) | Rate (value of 1 EUR in USD) |
 | **FEDFUNDS** | Federal Funds Rate | Monthly | Numeric (float) | Percentage (%) |
 | **CPIAUCSL** | Consumer Price Index (US) | Monthly | Numeric (float) | Index (base 100) |
 | **irt_lt_mcby_m** | Euro Area Long-Term Government Bond Yields | Monthly | Numeric (float) | Percentage (%) |
