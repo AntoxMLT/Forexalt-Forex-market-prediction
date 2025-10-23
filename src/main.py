@@ -1,8 +1,8 @@
 from .interface.app import ForexDesk
 
-def main():
+def start_app():
     app = ForexDesk()
     app.mainloop()
 
 if __name__ == "__main__":
-    main()
+    start_app()
