@@ -7,10 +7,12 @@ Predicting exchange rates using fundamental economic data.
 Providing users with a quantitative tool based on fundamental analysis, as an alternative to technical (chartist) analysis.
 Offering a data-driven framework for managing currency risk based on the model's forecasts.
 
+---
 
-### Installation
 
-### Method 1 : with Docker Desktop
+# Installation
+
+## Method 1 : with Docker Desktop
 
 1. Install **Docker Desktop**: From [www.docker.com](https://www.docker.com/products/docker-desktop/)
    Start Docker Desktop.
@@ -50,7 +52,7 @@ sudo docker compose down
 ```
 
 
-### Method 2 : by installing Python and Poetry manually
+## Method 2 : by installing Python and Poetry manually
 
 1. Install **Python 3.11+**: From [Python.org](https://www.python.org/).
 
@@ -74,7 +76,7 @@ poetry run python -m src.main
 ---
 
 
-The repository is structured as follows : 
+# The repository is structured as follows : 
 
 - **`data/`** 📂
     - Contains the datasets used for the project.
@@ -116,6 +118,7 @@ The repository is structured as follows :
 
 ---
 
+
 # Dataset 📚
 
 ## About the database
@@ -130,6 +133,7 @@ The repository is structured as follows :
 
 
 ---
+
 
 # 🤝 Authors and acknowledgment
 
