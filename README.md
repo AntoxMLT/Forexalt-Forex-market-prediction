@@ -84,7 +84,7 @@ poetry run python -m src.main
         - **'processed/'** 📂 : cleaned and harmonized datasets ready for modeling
 - **`documents/`** 📂
     - Includes documentation related to the project
-        - `report_forexalt.docx` : Editable documentation detailing our product
+        - `report_forexalt.pdf` : Documentation detailing our product
         - `roadmap_forexalt.pdf` : The planning of this project
         - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
         - `logigramme_forexalt.png` : Diagram illustrating the interface logic
