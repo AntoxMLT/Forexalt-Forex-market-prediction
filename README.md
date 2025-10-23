@@ -8,32 +8,71 @@ Providing users with a quantitative tool based on fundamental analysis, as an al
 Offering a data-driven framework for managing currency risk based on the model's forecasts.
 
 
-# 🚀 Run the Project with Docker (SIMPLE GUIDE)
+### Installation
 
-## Prerequisites
-- **Docker Desktop** installed and running or
-- **Docker engine in WSL Ubuntu**
+### Method 1 : with Docker Desktop
 
+1. Install **Docker Desktop**: From [www.docker.com](https://www.docker.com/products/docker-desktop/)
+   Start Docker Desktop.
 
-## 1) Build the image
-Run this from the **project root** (where the Dockerfile is located).
+If you are on Windows, install and link **WSL (Ubuntu)**:
 
-**If the file is named `conteneur.dockerfile`:**
+```Type
+wsl --install -d Ubuntu
+```
+
+Then open **Docker Desktop → Settings → Resources → WSL Integration**
+✅ Enable **Ubuntu**, then click **Apply & Restart**.
+
+2. Clone the Git repository to your local machine and move there:
+
 ```bash
-docker build -t mdp-app -f conteneur.dockerfile .
+git clone https://gitlab-mi.univ-reims.fr/nguy0127/forexalt.git
+cd forexalt
+```
 
-## Open an interactive shell inside the containe:**
-```bash
-docker run --rm -it mdp-app
+Switch to Ubuntu
+```
+wsl 
+```
+Launch our app
+```
+sudo docker compose up
+```
 
-## Run your Python ("main") script via Poetry: **
+> This command builds the image, installs dependencies via **Poetry**,
+> and automatically runs your main script (`src/main.py`).
+
+To stop the app:
+
 ```bash
-docker run --rm -it mdp-app bash -lc "poetry run python src/main.py"
+sudo docker compose down
+```
+
+
+### Method 2 : by installing Python and Poetry manually
+
+1. Install **Python 3.11+**: From [Python.org](https://www.python.org/).
+
+2. Install **Poetry**: From [https://python-poetry.org](https://python-poetry.org/docs/#installation).
+
+
+3. Clone the Git repository to your local machine and move there:
+
+```bash
+git clone https://gitlab-mi.univ-reims.fr/nguy0127/forexalt.git
+cd forexalt
+```
+
+4. Run our app (caution: first run installs dependencies and can take a while):
+
+```bash
+poetry install
+poetry run python -m src.main
 ```
 
 ---
 
-# Repository structure 🗃️
 
 The repository is structured as follows : 
 
@@ -99,4 +138,4 @@ The application was developed by students of the Master's program in « Statisti
 - **MAHAMAN LAWAL Rilwanou** (M2 APE) : Data Scientist
 - **MOUILLET Antonin** (M2 APE) : Data Analyst
 - **NGUYEN Trong-Khanh** (M2 MA) : Product Owner / Data Governance
-- **POTIER Enzo** (M2 MA) : FrontEnd/User Interface
+- **POTIER Enzo** (M2 MA) : FrontEnd/ User Interface
