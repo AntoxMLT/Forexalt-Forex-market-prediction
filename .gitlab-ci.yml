@@ -9,7 +9,10 @@ cache:
   paths:
     - ~/.cache/pip
 
-stages: [run]
+stages:
+  - run
+  - merge
+
 
 .default_job_template:
   before_script:
