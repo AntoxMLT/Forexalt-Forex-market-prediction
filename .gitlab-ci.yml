@@ -2,67 +2,41 @@ image: python:3.11-slim
 
 variables:
   TZ: "Europe/Paris"
-  POETRY_VERSION: "2.2.1"
-  POETRY_VIRTUALENVS_CREATE: "false"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 cache:
-  key: "pip-poetry-cache"
+  key: "pip-cache"
   paths:
     - ~/.cache/pip
-    - ~/.cache/pypoetry
+
+stages: [run]
 
 .default_job_template:
   before_script:
     - apt-get update -y
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git tzdata ca-certificates
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
     - ln -fs /usr/share/zoneinfo/Europe/Paris /etc/localtime && dpkg-reconfigure -f noninteractive tzdata
     - python -m pip install --upgrade pip
-    - pip install "poetry==$POETRY_VERSION"
-    - poetry install --no-interaction --no-ansi --no-root
-    - mkdir -p data/logs data/raw
+    - pip install requests pandas
+    - mkdir -p data/raw data/logs
   script:
     - |
       set -euo pipefail
-      : "${TASK:=}"        # ex: "pytest"
-      : "${ARGS:=}"        # ex: "--since 2015-01-01"
+      : "${ARGS:=}"         # ex: "--start 2015-01-01"
       : "${SCRIPT:?SCRIPT non défini}"
       LOG_FILE="data/logs/${CI_JOB_NAME}_$(date -u +%Y%m%dT%H%M%SZ).log"
-
-      echo "▶ $(date) — Job=${CI_JOB_NAME} — SCRIPT=$SCRIPT — ARGS=$ARGS" | tee -a "$LOG_FILE"
-      if [ -n "$TASK" ]; then
-        poetry run $TASK $ARGS 2>&1 | tee -a "$LOG_FILE"
-      else
-        poetry run python "$SCRIPT" $ARGS 2>&1 | tee -a "$LOG_FILE"
-      fi
-
-      echo "▶ Sorties :" | tee -a "$LOG_FILE"
-      find data -maxdepth 3 -type f | sort | tee -a "$LOG_FILE" || true
-
-      echo "▶ Commit auto vers main" | tee -a "$LOG_FILE"
-      git config user.email "ci-bot@yourorg"
-      git config user.name "CI Data Bot"
-      git fetch origin main || true
-      # Se placer proprement sur main (créée si absente en local)
-      git checkout -B main origin/main || git checkout -B main
-      # Ajouter les données (adapte les patterns si besoin)
-      git add -A data/raw data/**/*.csv data/**/*.parquet || true
-      git commit -m "chore(data): update by ${CI_JOB_NAME} [skip ci]" || echo "Aucun changement à committer"
-      git push "https://oauth2:${REPO_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" main
-
+      echo "▶ $(date) — ${CI_JOB_NAME} — python $SCRIPT $ARGS" | tee -a "$LOG_FILE"
+      python "$SCRIPT" $ARGS 2>&1 | tee -a "$LOG_FILE"
   artifacts:
     when: always
     paths:
-      - data/raw/*.tsv         # Eurostat
-      - data/raw/*.csv         # FRED CSV + merged
-      - data/raw/fred_*.json   # FRED JSON bruts
-      - data/**/*.parquet
+      - data/raw/*.tsv
+      - data/raw/*.csv
+      - data/processed/*.csv  
       - data/logs/*.log
     expire_in: 30 days
 
-stages: [run]
-
-# ---------- Eurostat ----------
+# ---------- Eurostat (schedule ou run manuel avec RUN=eurostat) ----------
 run_eurostat:
   stage: run
   extends: .default_job_template
@@ -70,21 +44,57 @@ run_eurostat:
     SCRIPT: "src/data_ingestion/eurostat_pipeline.py"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "eurostat"'
-      when: on_success
     - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "eurostat"'
-      when: on_success
     - when: never
 
-# ---------- FRED ----------
+# ---------- FRED (schedule ou run manuel avec RUN=fred) ----------
 run_fred:
   stage: run
   extends: .default_job_template
   variables:
     SCRIPT: "src/data_ingestion/fred_pipeline.py"
-    # FRED_API_KEY est lue par le script via os.getenv("FRED_API_KEY")
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "fred"'
-      when: on_success
     - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "fred"'
+    - when: never
+
+# ---------- EUROSTAT MERGED (schedule ou run manuel avec RUN=eurostat_merged) ----------
+eurostat_merged:
+  stage: merge
+  extends: .default_job_template
+  variables:
+    SCRIPT: "src/preprocessing/eurostat_merged.py"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "eurostat_merged"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "eurostat_merged"'
       when: on_success
     - when: never
+
+# ---------- FRED MERGED (schedule ou run manuel avec RUN=fred_merged) ----------
+fred_merged:
+  stage: merge
+  extends: .default_job_template
+  variables:
+    SCRIPT: "src/preprocessing/fred_merged.py" 
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "fred_merged"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "fred_merged"'
+      when: on_success
+    - when: never
+
+# ---------- EURO + FRED MERGED (schedule ou run manuel) ----------
+euro_fred_merged:
+  stage: merge
+  extends: .default_job_template
+  variables:
+    SCRIPT: "src/preprocessing/euro_fred_merged.py"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "euro_fred_merged"'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "euro_fred_merged"'
+      when: on_success
+    - when: never
+
+
