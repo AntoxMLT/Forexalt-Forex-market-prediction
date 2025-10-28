@@ -1,30 +1,26 @@
-"""
-FRED collector (CSV-only) with incremental upsert and daily scheduler.
-"""
+"""FRED pipeline (CSV-only) with incremental upsert — GitLab CI Schedules only.
 
+- Exécution *one-shot* (pas de scheduler local) : GitLab CI Schedules déclenche le pipeline (ex: 23:00 Europe/Paris).
+- Overrides via variables d'env : FRED_SERIES (comma), FRED_START_DATE, FRED_OUT_DIR.
+"""
 from __future__ import annotations
 
 import argparse
 import csv
 import logging
 import os
-import signal
 import sys
-import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, List
 
-from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 
-
+# -------------------- Config par défaut --------------------
 DEFAULT_FRED_API_KEY: str = "c81fda5ad6e456e7f9a0de1cef1f4bd0"
 
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
-
 RAW_DIR: Path = PROJECT_ROOT / "data" / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -32,13 +28,6 @@ FRED_API_KEY: str = os.getenv("FRED_API_KEY", DEFAULT_FRED_API_KEY)
 FRED_BASE_URL: str = "https://api.stlouisfed.org/fred/series/observations"
 
 DEFAULT_START_DATE: str = "2015-01-01"
-
-PARIS_TZ: ZoneInfo = ZoneInfo("Europe/Paris")
-
-DAILY_HOUR: int = 23
-DAILY_MINUTE: int = 0
-DAILY_SECOND: int = 0
-
 HTTP_TIMEOUT_SECONDS: int = 60
 
 SERIES: Dict[str, str] = {# Interest rates (policy & curve)
@@ -83,17 +72,27 @@ SERIES: Dict[str, str] = {# Interest rates (policy & curve)
     "DEXUSUK": "DEXUSUK",
     "DEXJPUS": "DEXJPUS",}
 
-logging.basicConfig(level=logging.INFO,
+logging.basicConfig( level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)],)
-logger = logging.getLogger("fred_collect")
+logger = logging.getLogger("fred_pipeline")
 
+def _running_in_gitlab_schedule() -> bool:
+    """True si le pipeline a été déclenché par un Schedule GitLab."""
+    return os.getenv("CI_PIPELINE_SOURCE") == "schedule"
+
+def _env_or(default: str, *keys: str) -> str:
+    """Retourne la première variable d'env non vide parmi keys, sinon default."""
+    for k in keys:
+        v = os.getenv(k)
+        if v and v.strip():
+            return v.strip()
+    return default
 
 @dataclass(frozen=True)
 class SeriesFilePaths:
     """Paths for one series CSV."""
     csv: Path
-
 
 def series_paths(logical_name: str, out_dir: Path = RAW_DIR) -> SeriesFilePaths:
     """Return the CSV path for a series."""
@@ -103,8 +102,8 @@ def series_paths(logical_name: str, out_dir: Path = RAW_DIR) -> SeriesFilePaths:
 def fetch_series_payload(series_id: str, start: str = DEFAULT_START_DATE) -> Mapping[str, Any]:
     """Call FRED and return the JSON payload."""
     if not FRED_API_KEY or FRED_API_KEY.strip() == "":
-        raise RuntimeError("FRED API key is not configured. "
-            "Set DEFAULT_FRED_API_KEY or export FRED_API_KEY.")
+        raise RuntimeError(
+            "FRED API key is not configured. Set DEFAULT_FRED_API_KEY or export FRED_API_KEY.")
     params: Dict[str, str] = {"series_id": series_id,
         "api_key": FRED_API_KEY,
         "file_type": "json",
@@ -142,7 +141,6 @@ def write_csv_incremental(logical_name: str,
     rows: List[Tuple[str, str]],
     out_dir: Path = RAW_DIR,) -> Tuple[Path, int]:
     """Create or append only new dates to the series CSV.
-
     Returns (csv_path, added_rows_count).
     """
     paths = series_paths(logical_name, out_dir=out_dir)
@@ -182,6 +180,7 @@ def write_csv_incremental(logical_name: str,
 
     return csv_path, len(new_rows)
 
+
 def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     """
     Si la série est quotidienne (pas ~1-3 jours et plusieurs weekdays),
@@ -211,7 +210,7 @@ def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     multi_weekdays = df_daily["date"].dt.dayofweek.nunique() > 1
     is_daily = (median_gap is not None and median_gap <= 3 and multi_weekdays)
     if not is_daily:
-        return  
+        return
 
     s = df_daily.set_index("date").sort_index()
     s[logical_name] = pd.to_numeric(s[logical_name], errors="coerce")
@@ -227,12 +226,15 @@ def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
 
     if weekend_df.empty:
         return
-    
-    out = pd.concat([df_daily[["date", logical_name]], weekend_df[["date", logical_name]]],
-        ignore_index=True).sort_values("date")
+
+    out = pd.concat(
+        [df_daily[["date", logical_name]], weekend_df[["date", logical_name]]],
+        ignore_index=True,
+    ).sort_values("date")
 
     out["date"] = out["date"].dt.strftime("%Y-%m-%d")
     out.to_csv(csv_path, index=False)
+
 
 def collect_all(
     series: Mapping[str, str] = SERIES,
@@ -266,78 +268,28 @@ def collect_all(
         logger.info("Collection finished successfully.")
 
 
-_STOP: bool = False
-
-def _handle_stop(signum: int, _frame: Optional[Any]) -> None:
-    """Stop the loop cleanly on SIGINT/SIGTERM."""
-    global _STOP
-    logger.info("Received signal %s; will stop after current run.", signum)
-    _STOP = True
-
-
-def _next_run_time(now: datetime) -> datetime:
-    """Return the next 23:00 Europe/Paris occurrence."""
-    candidate = now.replace(hour=DAILY_HOUR, minute=DAILY_MINUTE, second=DAILY_SECOND, microsecond=0)
-    if now >= candidate:
-        candidate = (candidate + timedelta(days=1)).replace(hour=DAILY_HOUR, minute=DAILY_MINUTE, second=DAILY_SECOND, microsecond=0)
-    return candidate
-
-
-def run_daily_forever(series: Mapping[str, str],
-    start: str,
-    out_dir: Path,
-    run_now: bool = False,) -> None:
-    """Run once now (optional), then every day at the set time."""
-    signal.signal(signal.SIGINT, _handle_stop)
-    signal.signal(signal.SIGTERM, _handle_stop)
-
-    if run_now:
-        logger.info("Running immediately (--run-now)")
-        collect_all(series=series, start=start, out_dir=out_dir)
-        if _STOP:
-            return
-
-    while not _STOP:
-        now = datetime.now(PARIS_TZ)
-        nxt = _next_run_time(now)
-        sleep_sec = (nxt - now).total_seconds()
-        logger.info("Next run at %s (in ~%.1f minutes)", nxt.isoformat(), sleep_sec / 60.0)
-
-        remaining = sleep_sec
-        step = 5.0
-        while remaining > 0 and not _STOP:
-            t = min(step, remaining)
-            time.sleep(t)
-            remaining -= t
-
-        if _STOP:
-            break
-
-        logger.info("Scheduler tick %s — starting collection.", datetime.now(PARIS_TZ).isoformat())
-        collect_all(series=series, start=start, out_dir=out_dir)
-
-    logger.info("Scheduler stopped cleanly.")
-
-
+# -------------------- CLI --------------------
 def parse_args() -> argparse.Namespace:
-    """CLI arguments."""
-    parser = argparse.ArgumentParser(description="FRED collector (CSV-only, incremental) with optional scheduler.")
-    parser.add_argument("--daily",
-        action="store_true",
-        help="Run every day at 23:00 Europe/Paris.",)
-    parser.add_argument("--run-now",
-        action="store_true",
-        help="With --daily, run once immediately first.",)
-    parser.add_argument("--start",
+    """CLI arguments (one-shot only; pas de scheduler local)."""
+    parser = argparse.ArgumentParser(
+        description="FRED pipeline (CSV-only, incremental) — GitLab CI Schedules one-shot run."
+    )
+    parser.add_argument(
+        "--start",
         default=DEFAULT_START_DATE,
-        help="Start date (YYYY-MM-DD).",)
-    parser.add_argument("--out",
+        help="Start date (YYYY-MM-DD).",
+    )
+    parser.add_argument(
+        "--out",
         default=str(RAW_DIR),
-        help=f"Output directory for CSVs. Default: {RAW_DIR}",)
-    parser.add_argument("--series",
+        help=f"Output directory for CSVs. Default: {RAW_DIR}",
+    )
+    parser.add_argument(
+        "--series",
         nargs="*",
         default=[],
-        help="Subset of logical series to collect (default: all).",)
+        help="Subset of logical series to collect (default: all).",
+    )
     return parser.parse_args()
 
 
@@ -353,20 +305,34 @@ def _select_series(all_series: Mapping[str, str], wanted: Iterable[str]) -> Dict
 
 
 def main() -> None:
-    """Entrypoint."""
+    """Entrypoint — always a single run. GitLab CI handles the schedule."""
     args = parse_args()
     out_dir = Path(args.out).expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    # Overrides pratiques en CI via variables d'env
+    if _running_in_gitlab_schedule():
+        logger.info(
+            "Detected GitLab scheduled pipeline (branch=%s, id=%s).",
+            os.getenv("CI_COMMIT_BRANCH", "?"),
+            os.getenv("CI_PIPELINE_ID", "?"),
+        )
+        if not args.series:
+            env_series = _env_or("", "FRED_SERIES")
+            if env_series:
+                args.series = [s.strip() for s in env_series.split(",") if s.strip()]
+        if args.start == DEFAULT_START_DATE:
+            args.start = _env_or(args.start, "FRED_START_DATE")
+        if str(out_dir) == str(RAW_DIR):
+            out_dir = Path(_env_or(str(out_dir), "FRED_OUT_DIR")).expanduser().resolve()
+            out_dir.mkdir(parents=True, exist_ok=True)
+
     selected = _select_series(SERIES, args.series)
 
-    if args.daily:
-        run_daily_forever(series=selected,
-            start=args.start,
-            out_dir=out_dir,
-            run_now=args.run_now,)
-    else:
-        collect_all(series=selected, start=args.start, out_dir=out_dir)
+    # Run unique
+    logger.info("Starting one-shot collection (start=%s, out=%s).", args.start, out_dir)
+    collect_all(series=selected, start=args.start, out_dir=out_dir)
+
 
 if __name__ == "__main__":
     main()
