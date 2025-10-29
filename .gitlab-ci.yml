@@ -1,5 +1,4 @@
 image: python:3.11-slim
-
 variables:
   TZ: "Europe/Paris"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -10,94 +9,95 @@ cache:
     - ~/.cache/pip
 
 stages:
-  - run
+  - collect
   - merge
 
-
-.default_job_template:
+.default_python:
   before_script:
     - apt-get update -y
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
     - ln -fs /usr/share/zoneinfo/Europe/Paris /etc/localtime && dpkg-reconfigure -f noninteractive tzdata
     - python -m pip install --upgrade pip
     - pip install requests pandas
-    - mkdir -p data/raw data/logs
-  script:
-    - |
-      set -euo pipefail
-      : "${ARGS:=}"         # ex: "--start 2015-01-01"
-      : "${SCRIPT:?SCRIPT non défini}"
-      LOG_FILE="data/logs/${CI_JOB_NAME}_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ $(date) — ${CI_JOB_NAME} — python $SCRIPT $ARGS" | tee -a "$LOG_FILE"
-      python "$SCRIPT" $ARGS 2>&1 | tee -a "$LOG_FILE"
+    - mkdir -p data/raw data/processed data/logs
   artifacts:
     when: always
     paths:
       - data/raw/*.tsv
       - data/raw/*.csv
-      - data/processed/*.csv  
+      - data/processed/*.csv
       - data/logs/*.log
     expire_in: 30 days
-
-# ---------- Eurostat (schedule ou run manuel avec RUN=eurostat) ----------
-run_eurostat:
-  stage: run
-  extends: .default_job_template
-  variables:
-    SCRIPT: "src/data_ingestion/eurostat_pipeline.py"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "eurostat"'
-    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "eurostat"'
-    - when: never
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-# ---------- FRED (schedule ou run manuel avec RUN=fred) ----------
-run_fred:
-  stage: run
-  extends: .default_job_template
-  variables:
-    SCRIPT: "src/data_ingestion/fred_pipeline.py"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "fred"'
-    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "fred"'
-    - when: never
+collect:eurostat:
+  stage: collect
+  extends: .default_python
+  script:
+    - |
+      set -euo pipefail
+      LOG="data/logs/collect_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
+      echo "▶ Eurostat ingest" | tee -a "$LOG"
+      python src/data_ingestion/eurostat_pipeline.py 2>&1 | tee -a "$LOG"
+  artifacts:
+    paths:
+      - data/raw/*.tsv
 
-# ---------- EUROSTAT MERGED (schedule ou run manuel avec RUN=eurostat_merged) ----------
-eurostat_merged:
+collect:fred:
+  stage: collect
+  extends: .default_python
+  script:
+    - |
+      set -euo pipefail
+      LOG="data/logs/collect_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
+      echo "▶ FRED collect" | tee -a "$LOG"
+      # variables optionnelles: FRED_START_DATE, FRED_OUT_DIR
+      python src/data_ingestion/fred_pipeline.py --start "${FRED_START_DATE:-2015-01-01}" --out "${FRED_OUT_DIR:-data/raw}" 2>&1 | tee -a "$LOG"
+  artifacts:
+    paths:
+      - data/raw/*.csv
+
+merge:eurostat:
   stage: merge
-  extends: .default_job_template
-  variables:
-    SCRIPT: "src/preprocessing/eurostat_merged.py"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "eurostat_merged"'
-      when: on_success
-    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "eurostat_merged"'
-      when: on_success
-    - when: never
+  extends: .default_python
+  needs: ["collect:eurostat"]
+  script:
+    - |
+      set -euo pipefail
+      LOG="data/logs/merge_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
+      echo "▶ Eurostat merge" | tee -a "$LOG"
+      python src/preprocessing/eurostat_merged.py 2>&1 | tee -a "$LOG"
+  artifacts:
+    paths:
+      - data/processed/euro_merged.csv
 
-# ---------- FRED MERGED (schedule ou run manuel avec RUN=fred_merged) ----------
-fred_merged:
+merge:fred:
   stage: merge
-  extends: .default_job_template
-  variables:
-    SCRIPT: "src/preprocessing/fred_merged.py" 
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "fred_merged"'
-      when: on_success
-    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "fred_merged"'
-      when: on_success
-    - when: never
+  extends: .default_python
+  needs: ["collect:fred"]
+  script:
+    - |
+      set -euo pipefail
+      LOG="data/logs/merge_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
+      echo "▶ FRED merge" | tee -a "$LOG"
+      python src/preprocessing/fred_merged.py 2>&1 | tee -a "$LOG"
+  artifacts:
+    paths:
+      - data/processed/fred_merged.csv
 
-# ---------- EURO + FRED MERGED (schedule ou run manuel) ----------
-euro_fred_merged:
+merge:final:
   stage: merge
-  extends: .default_job_template
-  variables:
-    SCRIPT: "src/preprocessing/euro_fred_merged.py"
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $RUN == "euro_fred_merged"'
-      when: on_success
-    - if: '$CI_PIPELINE_SOURCE == "web" && $RUN == "euro_fred_merged"'
-      when: on_success
-    - when: never
-
-
+  extends: .default_python
+  needs: ["merge:eurostat", "merge:fred"]
+  script:
+    - |
+      set -euo pipefail
+      LOG="data/logs/merge_final_$(date -u +%Y%m%dT%H%M%SZ).log"
+      echo "▶ Eurostat + FRED final merge" | tee -a "$LOG"
+      # variables optionnelles: FINAL_EURO_PATH, FINAL_FRED_PATH, FINAL_OUT_PATH
+      python src/preprocessing/euro_fred_merged.py 2>&1 | tee -a "$LOG"
+  artifacts:
+    paths:
+      - data/processed/euro_fred_final.csv
