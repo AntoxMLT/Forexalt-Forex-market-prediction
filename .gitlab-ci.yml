@@ -1,11 +1,12 @@
 image: python:3.11-slim
 
+variables:
+  TZ: "Europe/Paris"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+
 default:
-  tags: [docker]          
-  variables:
-    TZ: "Europe/Paris"
-    PIP_DISABLE_PIP_VERSION_CHECK: "1"
-    PYTHONUNBUFFERED: "1"
+  tags: [docker]       
   cache:
     key: "pip-cache"
     paths:
@@ -30,9 +31,8 @@ stages: [collect, merge]
       - data/logs/*.log
     expire_in: 30 days
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'        
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'  
-    
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 collect:eurostat:
   stage: collect
