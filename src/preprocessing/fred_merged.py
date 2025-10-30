@@ -1,28 +1,22 @@
 from __future__ import annotations
-
 import argparse
 import logging
 import os
 from functools import reduce
 from pathlib import Path
 from typing import List
-
 import pandas as pd
 
-
-# ====== Defaults (inchangés) ======
 BASE: Path = Path(__file__).resolve().parents[2]
 RAW_DIR: Path = BASE / "data" / "raw"
 OUT_PATH: Path = BASE / "data" / "processed" / "fred_merged.csv"
 OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-FILES: List[str] = [
-    "fred_UNRATE.csv","fred_USSLIND.csv","fred_VIXCLS.csv","fred_TOTBKCR.csv","fred_T10Y3M.csv","fred_T10Y2Y.csv",
+FILES: List[str] = ["fred_UNRATE.csv","fred_USSLIND.csv","fred_VIXCLS.csv","fred_TOTBKCR.csv","fred_T10Y3M.csv","fred_T10Y2Y.csv",
     "fred_SP500.csv","fred_RSAFS.csv","fred_PCOPPUSDM.csv","fred_PCEPILFE.csv","fred_PCEPI.csv","fred_PAYEMS.csv","fred_M2SL.csv",
     "fred_JTSJOL.csv","fred_INDPRO.csv","fred_ICSA.csv","fred_GDPC1.csv","fred_GDP.csv","fred_FEDFUNDS.csv","fred_DTWEXBGS.csv",
     "fred_DTWEXAFEGS.csv","fred_DGS10.csv","fred_DGS5.csv","fred_DGS2.csv","fred_DGS1.csv","fred_DFF.csv","fred_DEXUSUK.csv","fred_DEXUSEU.csv",
-    "fred_DEXJPUS.csv","fred_DCOILWTICO.csv","fred_DCOILBRENTEU.csv","fred_CPILFESL.csv","fred_CPIAUCSL.csv",
-]
+    "fred_DEXJPUS.csv","fred_DCOILWTICO.csv","fred_DCOILBRENTEU.csv","fred_CPILFESL.csv","fred_CPIAUCSL.csv",]
 
 
 def col_name_from(filename: str) -> str:
