@@ -1,16 +1,17 @@
 image: python:3.11-slim
-variables:
-  TZ: "Europe/Paris"
-  PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
-cache:
-  key: "pip-cache"
-  paths:
-    - ~/.cache/pip
+default:
+  tags: [docker]          
+  variables:
+    TZ: "Europe/Paris"
+    PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    PYTHONUNBUFFERED: "1"
+  cache:
+    key: "pip-cache"
+    paths:
+      - ~/.cache/pip
 
-stages:
-  - collect
-  - merge
+stages: [collect, merge]
 
 .default_python:
   before_script:
@@ -29,18 +30,18 @@ stages:
       - data/logs/*.log
     expire_in: 30 days
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_PIPELINE_SOURCE == "web"'        
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'  
+    
 
 collect:eurostat:
   stage: collect
   extends: .default_python
-  script:
-    - |
-      set -euo pipefail
-      LOG="data/logs/collect_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ Eurostat ingest" | tee -a "$LOG"
-      python src/data_ingestion/eurostat_pipeline.py 2>&1 | tee -a "$LOG"
+  script: |
+    set -euo pipefail
+    LOG="data/logs/collect_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "▶ Eurostat ingest" | tee -a "$LOG"
+    python src/data_ingestion/eurostat_pipeline.py 2>&1 | tee -a "$LOG"
   artifacts:
     paths:
       - data/raw/*.tsv
@@ -48,13 +49,11 @@ collect:eurostat:
 collect:fred:
   stage: collect
   extends: .default_python
-  script:
-    - |
-      set -euo pipefail
-      LOG="data/logs/collect_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ FRED collect" | tee -a "$LOG"
-      # variables optionnelles: FRED_START_DATE, FRED_OUT_DIR
-      python src/data_ingestion/fred_pipeline.py --start "${FRED_START_DATE:-2015-01-01}" --out "${FRED_OUT_DIR:-data/raw}" 2>&1 | tee -a "$LOG"
+  script: |
+    set -euo pipefail
+    LOG="data/logs/collect_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "▶ FRED collect" | tee -a "$LOG"
+    python src/data_ingestion/fred_pipeline.py --start "${FRED_START_DATE:-2015-01-01}" --out "${FRED_OUT_DIR:-data/raw}" 2>&1 | tee -a "$LOG"
   artifacts:
     paths:
       - data/raw/*.csv
@@ -62,13 +61,14 @@ collect:fred:
 merge:eurostat:
   stage: merge
   extends: .default_python
-  needs: ["collect:eurostat"]
-  script:
-    - |
-      set -euo pipefail
-      LOG="data/logs/merge_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ Eurostat merge" | tee -a "$LOG"
-      python src/preprocessing/eurostat_merged.py 2>&1 | tee -a "$LOG"
+  needs:
+    - job: collect:eurostat
+      artifacts: true
+  script: |
+    set -euo pipefail
+    LOG="data/logs/merge_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "▶ Eurostat merge" | tee -a "$LOG"
+    python src/preprocessing/eurostat_merged.py 2>&1 | tee -a "$LOG"
   artifacts:
     paths:
       - data/processed/euro_merged.csv
@@ -76,13 +76,14 @@ merge:eurostat:
 merge:fred:
   stage: merge
   extends: .default_python
-  needs: ["collect:fred"]
-  script:
-    - |
-      set -euo pipefail
-      LOG="data/logs/merge_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ FRED merge" | tee -a "$LOG"
-      python src/preprocessing/fred_merged.py 2>&1 | tee -a "$LOG"
+  needs:
+    - job: collect:fred
+      artifacts: true
+  script: |
+    set -euo pipefail
+    LOG="data/logs/merge_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "▶ FRED merge" | tee -a "$LOG"
+    python src/preprocessing/fred_merged.py 2>&1 | tee -a "$LOG"
   artifacts:
     paths:
       - data/processed/fred_merged.csv
@@ -90,14 +91,16 @@ merge:fred:
 merge:final:
   stage: merge
   extends: .default_python
-  needs: ["merge:eurostat", "merge:fred"]
-  script:
-    - |
-      set -euo pipefail
-      LOG="data/logs/merge_final_$(date -u +%Y%m%dT%H%M%SZ).log"
-      echo "▶ Eurostat + FRED final merge" | tee -a "$LOG"
-      # variables optionnelles: FINAL_EURO_PATH, FINAL_FRED_PATH, FINAL_OUT_PATH
-      python src/preprocessing/euro_fred_merged.py 2>&1 | tee -a "$LOG"
+  needs:
+    - job: merge:eurostat
+      artifacts: true
+    - job: merge:fred
+      artifacts: true
+  script: |
+    set -euo pipefail
+    LOG="data/logs/merge_final_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "▶ Eurostat + FRED final merge" | tee -a "$LOG"
+    python src/preprocessing/euro_fred_merged.py 2>&1 | tee -a "$LOG"
   artifacts:
     paths:
       - data/processed/euro_fred_final.csv
