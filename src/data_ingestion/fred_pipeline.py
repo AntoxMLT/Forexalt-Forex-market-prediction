@@ -256,7 +256,10 @@ def collect_all(
             payload = fetch_series_payload(series_id, start=start)
             rows = normalize_rows(payload)
             path, added = write_csv_incremental(logical_name, rows, out_dir=out_dir)
-            _maybe_fill_weekends_daily(path, logical_name)
+            if logical_name not in ['DEXUSEU']:
+                _maybe_fill_weekends_daily(path, logical_name)
+            else:
+                logger.info(f"Skipping weekend fill for {logical_name}")
             logger.info("OK %s (%s) — %s (+%d rows)", logical_name, series_id, path, added)
         except Exception as exc:
             any_fail = True
