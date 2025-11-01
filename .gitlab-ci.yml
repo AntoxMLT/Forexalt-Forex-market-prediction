@@ -5,14 +5,17 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONUNBUFFERED: "1"
 
-default:
-  tags: [docker]       
-  cache:
-    key: "pip-cache"
-    paths:
-      - ~/.cache/pip
-
 stages: [collect, merge]
+
+
+ping-runner:
+  stage: collect
+  tags: [docker]
+  script:
+    - echo "Runner is alive"
+    - uname -a
+    - python --version || true
+  timeout: 10m
 
 .default_python:
   before_script:
@@ -36,6 +39,7 @@ stages: [collect, merge]
 
 collect:eurostat:
   stage: collect
+  tags: [docker]
   extends: .default_python
   script: |
     set -euo pipefail
@@ -48,6 +52,7 @@ collect:eurostat:
 
 collect:fred:
   stage: collect
+  tags: [docker]
   extends: .default_python
   script: |
     set -euo pipefail
@@ -60,6 +65,7 @@ collect:fred:
 
 merge:eurostat:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: collect:eurostat
@@ -75,6 +81,7 @@ merge:eurostat:
 
 merge:fred:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: collect:fred
@@ -90,6 +97,7 @@ merge:fred:
 
 merge:final:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: merge:eurostat
