@@ -1,108 +1,244 @@
-import plotly.express as px
-import plotly.graph_objects as go
 import pandas as pd
+import plotly.graph_objects as go
 
-def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30):
+##### GLOBAL STYLE SETTINGS #####
+BRAND_GREEN = "#007F5F"
+BACKGROUND = "#D9D9D9"
+TEXT_COLOR = BRAND_GREEN
+
+COMMON_LAYOUT = dict(
+    template="simple_white",
+    plot_bgcolor=BACKGROUND,
+    paper_bgcolor=BACKGROUND,
+    font=dict(color=TEXT_COLOR, size=14),
+    hovermode="x unified",
+    xaxis=dict(
+        title="Date",
+        rangeselector=dict(
+            buttons=list([
+                dict(count=1, label="1M", step="month", stepmode="backward"),
+                dict(count=3, label="3M", step="month", stepmode="backward"),
+                dict(count=6, label="6M", step="month", stepmode="backward"),
+                dict(count=1, label="1Y", step="year", stepmode="backward"),
+                dict(step="all", label="ALL")
+            ])
+        ),
+        rangeslider=dict(visible=True),
+        type="date",
+        color=TEXT_COLOR
+    ),
+    yaxis=dict(color=TEXT_COLOR)
+)
+
+##### EXCHANGE RATE OVER TIME #####
+def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Figure:
     """
     Create an interactive chart for an USD/X exchange rate.
-
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame containing the exchange rate time series.
+        DataFrame containing at least 'date' and the target column.
     col : str
         Column name of the exchange rate (e.g., 'DEXUSEU').
     ma_window : int, optional
-        Moving average window size, by default 30.
+        Window size for the moving average (default is 30).
 
     Returns
     -------
     go.Figure
-        A Plotly interactive line chart with a date range selector and moving average.
+        Plotly figure object with the exchange rate and moving average, including max/min annotations.
     """
+
     if col not in df.columns:
         raise ValueError(f"Column '{col}' not found in DataFrame.")
 
-    df_plot = df[[col]].copy()
+    df = df.copy()
+    df = df.dropna(subset=[col])
+
+    # moving average
+    ma = df[col].rolling(window=ma_window, min_periods=1).mean() 
+
+    # max and min points
+    max_idx = df[col].idxmax()
+    min_idx = df[col].idxmin()
 
     fig = go.Figure()
-
-    # Actual series
     fig.add_trace(go.Scatter(
-        x=df_plot.index,
-        y=df_plot[col],
+        x=df['date'], y=df[col],
         mode='lines',
-        name=f"{col} Actual",
-        line=dict(width=2, color='#00BFFF')
+        name=f"{col}",
+        line=dict(width=2, color=BRAND_GREEN)
+    ))
+    fig.add_trace(go.Scatter(
+        x=df['date'], y=ma,
+        mode='lines',
+        name=f"{col} (MA {ma_window} days)",
+        line=dict(width=2, dash='dot', color="gray")
     ))
 
-    # Moving average
-    ma = df_plot[col].rolling(window=ma_window, min_periods=1).mean()
+    # Max & Min annotations
     fig.add_trace(go.Scatter(
-        x=df_plot.index,
-        y=ma,
-        mode='lines',
-        name=f"{col} (MA {ma_window}d)",
-        line=dict(width=3, dash='dot', color='#FF1493')
+        x=[df.loc[max_idx, 'date']], y=[df.loc[max_idx, col]],
+        mode='markers+text', text=["⬆️ Max"], textposition="top center",
+        marker=dict(size=10, color="red"), showlegend=False
     ))
-#Aesthetics and duration options
+    fig.add_trace(go.Scatter(
+        x=[df.loc[min_idx, 'date']], y=[df.loc[min_idx, col]],
+        mode='markers+text', text=["⬇️ Min"], textposition="bottom center",
+        marker=dict(size=10, color="blue"), showlegend=False
+    ))
+
     fig.update_layout(
-        title=f"{col} Exchange Rate Over Time",
-        template="plotly_dark",
-        xaxis=dict(
-            title="Date",
-            rangeselector=dict(
-                buttons=list([
-                    dict(count=1, label="1M", step="month", stepmode="backward"),
-                    dict(count=6, label="6M", step="month", stepmode="backward"),
-                    dict(count=1, label="1Y", step="year", stepmode="backward"),
-                    dict(count=5, label="5Y", step="year", stepmode="backward"),
-                    dict(step="all", label="All")
-                ])
-            ),
-            rangeslider=dict(visible=True),
-            type="date"
-        ),
+        title=f"{col} – Rate Evolution",
         yaxis_title="Exchange Rate",
-        hovermode="x unified",
-        legend=dict(
-            bgcolor="rgba(0,0,0,0)",
-            bordercolor="gray",
-            borderwidth=1
-        ),
-        font=dict(size=14)
+        **COMMON_LAYOUT
     )
-
     return fig
 
-def plot_macro_group(df: pd.DataFrame, cols: list, title: str):
+
+##### ROLLING VOLATILITY #####
+def plot_volatility(df: pd.DataFrame, pair: str = "EURUSD", window: int = 30) -> go.Figure:
     """
-    Create an interactive chart for a group of macroeconomic indicators.
+    Plot the rolling volatility of an Exchange Rate
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame containing the macroeconomic indicators.
-    cols : list
-        List of column names to include in the plot.
-    title : str
-        Title of the chart.
+        DataFrame containing 'date' and the target column.
+    pair : str, optional
+        Column name representing the series to calculate volatility for (default 'DEXUSEU').
+    window : int, optional
+        Rolling window size in days (default is 30).
 
     Returns
     -------
     go.Figure
-        A Plotly interactive line chart with multiple indicators and range selector.
+        Plotly figure object showing rolling volatility with max/min annotations.
     """
+    df = df.copy()
+    df = df.dropna(subset=[pair])
+
+    # volatility calculation
+    df['Volatility'] = df[pair].pct_change().rolling(window).std() * 100
+
+    max_idx = df['Volatility'].idxmax()
+    min_idx = df['Volatility'].idxmin()
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=df['date'], y=df['Volatility'],
+        mode='lines', name="Volatility (%)",
+        line=dict(color=BRAND_GREEN, width=2)
+    ))
+
+    # Max & Min annotations
+    fig.add_trace(go.Scatter(
+        x=[df.loc[max_idx, 'date']], y=[df.loc[max_idx, 'Volatility']],
+        mode='markers+text', text=["⬆️ Max"], textposition="top center",
+        marker=dict(size=10, color="red"), showlegend=False
+    ))
+    fig.add_trace(go.Scatter(
+        x=[df.loc[min_idx, 'date']], y=[df.loc[min_idx, 'Volatility']],
+        mode='markers+text', text=["⬇️ Min"], textposition="bottom center",
+        marker=dict(size=10, color="blue"), showlegend=False
+    ))
+
+    fig.update_layout(
+        title=f"Rolling Volatility ({pair})",
+        yaxis_title="Volatility (%)",
+        **COMMON_LAYOUT
+    )
+    return fig
+
+
+##### CUMULATIVE PERFORMANCE #####
+def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Figure:
+    """
+    Plot the cumulative performance of a financial series over time.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame containing 'date' and the target column.
+    pair : str, optional
+        Column name representing the series to calculate cumulative performance (default 'DEXUSEU').
+
+    Returns
+    -------
+    go.Figure
+        Plotly figure object showing cumulative performance with max/min annotations.
+    """
+    df = df.copy()
+    df = df.dropna(subset=[pair])
+
+    # evolution 1 by 1 
+    df['Return'] = df[pair].pct_change()
+
+    # performance calculation ( == cumulative return  )
+    df['Cumulative'] = (1 + df['Return']).cumprod() - 1
+
+    max_idx = df['Cumulative'].idxmax()
+    min_idx = df['Cumulative'].idxmin()
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=df['date'], y=df['Cumulative'] * 100,
+        mode='lines', name=f"Cumulative Performance {pair}",
+        line=dict(width=2, color=BRAND_GREEN)
+    ))
+    fig.add_hline(y=0, line_dash="dot", line_color="gray")
+
+    # Max & Min annotations
+    fig.add_trace(go.Scatter(
+        x=[df.loc[max_idx, 'date']], y=[df.loc[max_idx, 'Cumulative'] * 100],
+        mode='markers+text', text=["⬆️ Max"], textposition="top center",
+        marker=dict(size=10, color="red"), showlegend=False
+    ))
+    fig.add_trace(go.Scatter(
+        x=[df.loc[min_idx, 'date']], y=[df.loc[min_idx, 'Cumulative'] * 100],
+        mode='markers+text', text=["⬇️ Min"], textposition="bottom center",
+        marker=dict(size=10, color="blue"), showlegend=False
+    ))
+
+    fig.update_layout(
+        title=f"Cumulative Performance ({pair})",
+        yaxis_title="Cumulative Return (%)",
+        **COMMON_LAYOUT
+    )
+    return fig
+
+
+##### MACROECONOMIC INDICATORS GROUP #####
+def plot_macro_group(df: pd.DataFrame, cols: list, title: str) -> go.Figure:
+    """
+    Create an interactive chart for a group of macroeconomic indicators
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame containing the macroeconomic indicators
+    cols : list
+        List of indicators names to include in the plot
+    title : str
+        Title of the chart,  group of economic variables (ex : inflation) 
+
+    Returns
+    -------
+    go.Figure
+        Plotly interactive line chart with multiple indicators, range selector, and styled layout.
+    """
+    # Ensure all columns exist
     for col in cols:
         if col not in df.columns:
             raise ValueError(f"Column '{col}' not found in DataFrame.")
 
+    df_plot = df.copy()
+    
     fig = go.Figure()
-
     for col in cols:
         fig.add_trace(go.Scatter(
-            x=df.index,
-            y=df[col],
+            x=df_plot['date'],
+            y=df_plot[col],
             mode='lines',
             name=col,
             line=dict(width=2)
@@ -110,27 +246,11 @@ def plot_macro_group(df: pd.DataFrame, cols: list, title: str):
 
     fig.update_layout(
         title=title,
-        template="plotly_dark",
-        xaxis=dict(
-            title="Date",
-            rangeselector=dict(
-                buttons=list([
-                    dict(count=1, label="1M", step="month", stepmode="backward"),
-                    dict(count=6, label="6M", step="month", stepmode="backward"),
-                    dict(count=1, label="1Y", step="year", stepmode="backward"),
-                    dict(count=5, label="5Y", step="year", stepmode="backward"),
-                    dict(step="all", label="All")
-                ])
-            ),
-            rangeslider=dict(visible=True),
-            type="date"
-        ),
-        hovermode="x unified",
+        **COMMON_LAYOUT,
         legend=dict(
             bgcolor="rgba(0,0,0,0)",
             bordercolor="gray",
             borderwidth=1
-        ),
-        font=dict(size=14)
+        )
     )
     return fig
