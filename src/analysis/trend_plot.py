@@ -97,7 +97,7 @@ def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Fi
 
 
 ##### ROLLING VOLATILITY #####
-def plot_volatility(df: pd.DataFrame, pair: str = "DEXUSEU", window: int = 30) -> go.Figure:
+def plot_volatility(df: pd.DataFrame, pair: str = "EURUSD", window: int = 30) -> go.Figure:
     """
     Plot the rolling volatility of an Exchange Rate
 
@@ -152,7 +152,7 @@ def plot_volatility(df: pd.DataFrame, pair: str = "DEXUSEU", window: int = 30) -
 
 
 ##### CUMULATIVE PERFORMANCE #####
-def plot_cumulative_performance(df: pd.DataFrame, pair: str = "DEXUSEU") -> go.Figure:
+def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Figure:
     """
     Plot the cumulative performance of a financial series over time.
 
