@@ -7,10 +7,17 @@ variables:
 
 stages: [collect, merge]
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
 
 ping-runner:
   stage: collect
   tags: [docker]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
   script:
     - echo "Runner is alive"
     - uname -a
@@ -18,6 +25,9 @@ ping-runner:
   timeout: 10m
 
 .default_python:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
   before_script:
     - apt-get update -y
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
@@ -33,9 +43,6 @@ ping-runner:
       - data/processed/*.csv
       - data/logs/*.log
     expire_in: 30 days
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 collect:eurostat:
   stage: collect
