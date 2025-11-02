@@ -254,3 +254,78 @@ def plot_macro_group(df: pd.DataFrame, cols: list, title: str) -> go.Figure:
         )
     )
     return fig
+
+
+def plot_stationary_spread(df: pd.DataFrame,
+                           us_col: str = 'US_TY10',
+                           eu_col: str = 'EU_TY10',
+                           ma_window: int = 200) -> go.Figure:
+    """
+    Create an interactive Plotly chart showing the stationary spread of 10-year yields (US - EU).
+
+    This function calculates the spread between US and EU 10Y yields, applies first differencing 
+    to make it stationary, and overlays a long-term moving average for visual trend analysis.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame containing at least 'date', US 10Y and EU 10Y yield columns.
+    us_col : str
+        Column name for US 10Y yields.
+    eu_col : str
+        Column name for EU 10Y yields.
+    ma_window : int
+        Rolling window size (in days) for the moving average.
+
+    Returns
+    -------
+    go.Figure
+        Plotly Figure object showing the stationary yield spread and its moving average.
+    """
+
+    if us_col not in df.columns or eu_col not in df.columns:
+        raise ValueError(f"Columns '{us_col}' and/or '{eu_col}' not found in DataFrame.")
+
+    df = df.copy().dropna(subset=[us_col, eu_col])
+
+    # Calculate the 10Y yield spread (US - EU)
+    df['diff_yield_10Y'] = df[us_col] - df[eu_col]
+
+    # First difference to make the series stationary
+    df['diff_yield_10Y_stationary'] = df['diff_yield_10Y'].diff()
+
+    # Moving average
+    df['MA'] = df['diff_yield_10Y_stationary'].rolling(window=ma_window, min_periods=1).mean()
+
+    # Create Plotly figure
+    fig = go.Figure()
+
+    # Stationary spread
+    fig.add_trace(go.Scatter(
+        x=df['date'], y=df['diff_yield_10Y_stationary'],
+        mode='lines',
+        name="Stationary diff_yield_10Y",
+        line=dict(width=1.5, color=BRAND_GREEN)
+    ))
+
+    # Moving average line
+    fig.add_trace(go.Scatter(
+        x=df['date'], y=df['MA'],
+        mode='lines',
+        name=f"Moving Average {ma_window} days",
+        line=dict(width=2, dash='dash', color='red')
+    ))
+
+    # Horizontal zero line
+    fig.add_hline(
+        y=0, line=dict(color="gray", width=1, dash="dot"),
+        annotation_text="0 level", annotation_position="top left"
+    )
+
+    # Layout
+    fig.update_layout(
+        title="Stationary 10-Year Yield Spread (US - EU)",
+        **COMMON_LAYOUT
+    )
+
+    return fig
