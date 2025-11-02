@@ -80,14 +80,14 @@ poetry run python -m src.main
 
 - **`data/`** 📂
     - Contains the datasets used for the project.
+        - **'processed/'** 📂 : cleaned and harmonized datasets ready for modeling    
         - **'raw/'** 📂 : Original datasets dowloaded from FRED ans Eurostat API
-        - **'processed/'** 📂 : cleaned and harmonized datasets ready for modeling
 - **`documents/`** 📂
-    - Includes documentation related to the project
-        - `report_forexalt.pdf` : Documentation detailing our product
-        - `roadmap_forexalt.pdf` : The planning of this project
+    - Includes documentation related to the project.
         - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
         - `logigramme_forexalt.png` : Diagram illustrating the interface logic
+        - `report_forexalt.pdf` : Documentation detailing our product
+        - `roadmap_forexalt.pdf` : The planning of this project
 - **`src/`** 📂
     - Contains Python scripts for ForeXalt project.
         - **`analysis/`** 📂 : Scripts for exploratory data analysis and visualization
@@ -95,11 +95,12 @@ poetry run python -m src.main
         - **`interface/`** 📂 : Dashboard and visualisation layer for end users
         - **`models/`** 📂 : Machine leaning models and prideiction logic
         - **`preprocessing/`** 📂 : Data cleaning, transformation and feature engineering
-        - `__init__.py` : Module initializer
         - `main.py` : Main entry to run the app
 - **`tests/`** 📂 
     - Contains unit tests to ensure code reliability and robustness.
+        - **`analysis/`** 📂 : Tests for data exploration, visualization, and statistical analysis functions
         - **`data_ingestion/`** 📂 : Tests for data collection and API connection
+        - **`interface/`** 📂 : Tests for user interface components and dashboard rendering 
         - **`models/`** 📂 : Tests for model training and evaluation
         - **`preprocessing/`** 📂 : Tests for data transformation functions
         - `conftest.py` : Shared pytest configurationand fixtures
