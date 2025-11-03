@@ -1,71 +1,36 @@
-import customtkinter as ctk
-import queue 
-from PIL import Image
+# app.py — launcher/initializer (English)
+from pathlib import Path
+import pandas as pd
+import streamlit as st
 
-from .accueil import PageAccueil
-from .taux import PageTaux
-from .prediction import PagePrediction
+st.set_page_config(page_title="ForeXalt", page_icon="💹", layout="wide")
 
-ctk.set_appearance_mode("light")
-ctk.set_default_color_theme("green")
-ctk.set_widget_scaling(1.05)
+# (optional) global style
+try:
+    from src.interface.assets.style import apply_forexalt_style
+    apply_forexalt_style()
+except Exception:
+    pass
 
-def load_icon(path, size=(20,20)):
-    try: return ctk.CTkImage(light_image=Image.open(path), size=size)
-    except Exception: return None
+@st.cache_data(show_spinner=False)
+def load_model_data() -> pd.DataFrame:
+    csv_path = Path(__file__).resolve().parents[0] / "data" / "processed" / "data_for_model.csv"
+    df = pd.read_csv(csv_path)
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+    df = df.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+    # Ensure USD_EUR exists (fallback from EURUSD)
+    if "EURUSD" in df.columns and "USD_EUR" not in df.columns:
+        df["USD_EUR"] = 1.0 / pd.to_numeric(df["EURUSD"], errors="coerce")
+    return df
 
-class ForexDesk(ctk.CTk):
-    def __init__(self):
-        super().__init__()
-        self.title("ForeXalt"); self.geometry("980x660"); self.resizable(False, False)
-        self.q = queue.Queue(); self.df_usdeur = None
+# Expose loader (and optional predict_fn) to all pages
+st.session_state["load_model_data"] = load_model_data
+# st.session_state["predict_fn"] = your_model_predict_function  # when ready
 
-        sidebar = ctk.CTkFrame(self, fg_color="#2A8C55", width=190, corner_radius=0)
-        sidebar.pack(side="left", fill="y"); sidebar.pack_propagate(False)
-
-        def nav_btn(text, cmd, active=False):
-            return ctk.CTkButton(
-                sidebar, text=text,
-                fg_color=("#fff" if active else "transparent"),
-                text_color=("#2A8C55" if active else "white"),
-                hover_color=("#eee" if active else "#207244"),
-                font=("Arial Bold", 14), anchor="w", command=cmd
-            )
-        
-        self.btn_home = nav_btn("Accueil", lambda: self.show_page("home"), active=True)
-        self.btn_home.pack(anchor="center", ipady=5, pady=(40, 0), fill="x", padx=10)
-
-        self.btn_rate = nav_btn("Taux de change", lambda: self.show_page("taux"))
-        self.btn_rate.pack(anchor="center", ipady=5, pady=(12, 0), fill="x", padx=10)
-
-        self.btn_pred = nav_btn("Prédiction", lambda: self.show_page("pred"))
-        self.btn_pred.pack(anchor="center", ipady=5, pady=(12, 0), fill="x", padx=10)
-
-        self.container = ctk.CTkFrame(self, fg_color="#F5F6F8", corner_radius=0)
-        self.container.pack(side="left", fill="both", expand=True)
-
-        self.pages = {
-            "home": PageAccueil(self.container, self, fg_color="#F5F6F8"),
-            "taux": PageTaux(self.container, self, fg_color="#F5F6F8"),
-            "pred": PagePrediction(self.container, self, fg_color="#F5F6F8"),
-        }
-        for p in self.pages.values():
-            p.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.current = None
-        self.show_page("home")  
-
-    def show_page(self, key):
-        page = self.pages[key]; page.lift(); self.current = page
-        def set_active(btn, active):
-            btn.configure(
-                fg_color=("#fff" if active else "transparent"),
-                text_color=("#2A8C55" if active else "white"),
-                hover_color=("#eee" if active else "#207244"),
-            )
-            
-        set_active(self.btn_home, key=="home")
-        set_active(self.btn_rate, key=="taux")
-        set_active(self.btn_pred, key=="pred")
-
-if __name__ == "__main__":
-    ForexDesk().mainloop()
+# Make "Home" the landing page (requires Streamlit ≥1.29)
+try:
+    st.switch_page("pages/1_Home.py")
+except Exception:
+    # Fallback message if running an older Streamlit
+    st.title("ForeXalt")
+    st.info("Please open **Home** from the left menu.")
