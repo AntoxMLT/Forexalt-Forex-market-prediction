@@ -8,15 +8,13 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Union
 
-def build_data(
-    data_dir: Path,
+def build_data(data_dir: Path,
     processed_dir: Path,
     master_variable_name: str,
     file_mapping: Dict[str, str],
     processed_col_mapping: Dict[str, str],
     variables_voulues: List[str],
-    verbose: bool = True
-) -> pd.DataFrame:
+    verbose: bool = True) -> pd.DataFrame:
     """
     Load, merge, and resample raw and processed datasets based on a master index, 
     then save the final unified dataset.

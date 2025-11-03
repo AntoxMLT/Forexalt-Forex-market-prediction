@@ -21,7 +21,7 @@ FILES: List[str] = ["prc_hicp_manr.tsv",
     "sts_trtu_m.tsv",
     "tps00203.tsv",]
 
-PREFERRED_GEOS: List[str] = ["EU27_2020", "EA20", "EA19", "EU28", "FR"]
+PREFERRED_GEOS: List[str] = ["EU27_2020"]
 
 def col_name_from(path: str) -> str:
     """Extract base name from file path."""
@@ -46,8 +46,9 @@ def _parse_date_label(lbl: str) -> Optional[str]:
         month = {1: "01", 2: "04", 3: "07", 4: "10"}[q]
         return f"{s[:4]}-{month}"
     if re.fullmatch(r"\d{4}", s):
-        return f"{s}-01"
+        return s 
     return None
+
 
 def _clean_value(v: str) -> Optional[float]:
     """Convert Eurostat values to floats."""
@@ -73,50 +74,107 @@ def _pick_geo_row(df: pd.DataFrame) -> pd.Series:
     return (fallback if not fallback.empty else df).iloc[0]
 
 def read_series_tsv(tsv_name: str) -> pd.DataFrame:
-    """Read a TSV and return a daily time series for one geo."""
+    """
+    Lecture robuste d’un TSV Eurostat (une série par fichier) et retour d’une série quotidienne:
+    - identifie les colonnes de temps (YYYY, YYYYQx, YYYYMmm, YYYY-mm, YYYY-mm-dd)
+    - choisit la meilleure ligne pour la géo (EU27_2020, EA20, ..., FR)
+    - nettoie les valeurs (ignore ":"), garde les numériques
+    - étend mensuel -> tous les jours du mois ; annuel -> tous les jours de l’année
+    """
     path = RAW_DIR / tsv_name
+    col_value = col_name_from(tsv_name)
+
     if not path.exists():
         logging.warning("Missing file (skipped): %s", tsv_name)
-        return pd.DataFrame(columns=["date", col_name_from(tsv_name)])
+        return pd.DataFrame(columns=["date", col_value])
 
     df = pd.read_csv(path, sep="\t", dtype=str)
+    df.columns = [c.strip() for c in df.columns]
+
     if df.empty or df.shape[1] < 2:
         logging.warning("Empty or malformed TSV (skipped): %s", tsv_name)
-        return pd.DataFrame(columns=["date", col_name_from(tsv_name)])
+        return pd.DataFrame(columns=["date", col_value])
 
-    row = _pick_geo_row(df)
     key_col = df.columns[0]
-    data = row.drop(labels=[key_col]).to_frame(name="raw").reset_index()
-    data = data.rename(columns={"index": "date"})
-    data["date"] = data["date"].map(_parse_date_label)
-    data = data.dropna(subset=["date"])
+    df[key_col] = df[key_col].astype(str)
 
-    data["value"] = data["raw"].map(_clean_value)
-    data = data.drop(columns=["raw"]).dropna(subset=["value"])
+    time_cols = [c for c in df.columns[1:]
+    if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?|Q[1-4]|M\d{2})", c)
+    or re.fullmatch(r"\d{4}", c)]
 
-    is_day = data["date"].str.len() == 10
-    is_month = data["date"].str.len() == 7
+    if not time_cols:
+        logging.warning("No time-like columns in %s -> %s", tsv_name, df.columns.tolist())
+        return pd.DataFrame(columns=["date", col_value])
 
-    daily = (data[is_day]
-        .assign(date=lambda x: pd.to_datetime(x["date"], format="%Y-%m-%d", errors="coerce"))
-        .dropna(subset=["date"]))
+    def extract_geo(cell: str) -> str:
+        s = str(cell)
+        parts = [p.strip() for p in s.split(",")]
+        return parts[-1] if parts else s
 
-    monthly_like = data[is_month]
-    expanded: list[pd.DataFrame] = []
-    for dm, v in zip(monthly_like["date"], monthly_like["value"]):
-        start = pd.to_datetime(f"{dm}-01", format="%Y-%m-%d", errors="coerce")
+    df["_geo"] = df[key_col].map(extract_geo)
+
+    chosen = None
+    for g in PREFERRED_GEOS:
+        hit = df[df["_geo"] == g]
+        if not hit.empty:
+            chosen = hit.iloc[0]
+            break
+    if chosen is None:
+        def _count_values(row):
+            return sum(1 for c in time_cols if (str(row[c]).strip() not in {":", "", "None"}))
+        df["_count"] = df.apply(_count_values, axis=1)
+        if df["_count"].max() == 0:
+            logging.warning("All values are ':' in %s; returning empty series", tsv_name)
+            return pd.DataFrame(columns=["date", col_value])
+        chosen = df.sort_values("_count", ascending=False).iloc[0]
+
+    tmp = pd.DataFrame({"label": time_cols})
+    tmp["raw"] = [chosen.get(c, None) for c in time_cols]
+    tmp["date"] = tmp["label"].map(_parse_date_label)
+    tmp["value"] = tmp["raw"].map(_clean_value)
+
+    tmp = tmp.dropna(subset=["date"])  
+    is_year = tmp["date"].astype(str).str.fullmatch(r"\d{4}", na=False)
+    is_month = tmp["date"].astype(str).str.fullmatch(r"\d{4}-\d{2}", na=False)
+    is_day = tmp["date"].astype(str).str.fullmatch(r"\d{4}-\d{2}-\d{2}", na=False)
+
+    expanded = []
+
+    daily = tmp[is_day].copy()
+    if not daily.empty:
+        daily["date"] = pd.to_datetime(daily["date"], errors="coerce")
+        daily = daily.dropna(subset=["date"])
+        expanded.append(daily[["date", "value"]])
+  
+    monthly = tmp[is_month].copy()
+    for _, row in monthly.iterrows():
+        dm, v = row["date"], row["value"]
+        start = pd.to_datetime(f"{dm}-01", errors="coerce")
         if pd.isna(start):
             continue
-        days = pd.date_range(start, start + pd.offsets.MonthEnd(0), freq="D")
+        end = start + pd.offsets.MonthEnd(0)
+        days = pd.date_range(start, end, freq="D")
         expanded.append(pd.DataFrame({"date": days, "value": v}))
 
-    monthly_expanded = (pd.concat(expanded, ignore_index=True) if expanded else pd.DataFrame(columns=["date", "value"]))
-
-    series = pd.concat([daily[["date", "value"]], monthly_expanded], ignore_index=True)
+    yearly = tmp[is_year].copy()
+    for _, row in yearly.iterrows():
+        y, v = row["date"], row["value"]
+        start = pd.to_datetime(f"{y}-01-01")
+        end = pd.to_datetime(f"{y}-12-31")
+        days = pd.date_range(start, end, freq="D")
+        expanded.append(pd.DataFrame({"date": days, "value": v}))
+    if not expanded:
+        logging.warning("No expandable points in %s for chosen geo -> empty series", tsv_name)
+        return pd.DataFrame(columns=["date", col_value])
+    series = pd.concat(expanded, ignore_index=True)
+    series["date"] = pd.to_datetime(series["date"], errors="coerce")
+    series = series.dropna(subset=["date"])
     series = (series.groupby("date", as_index=False, sort=True)
-        .agg(value=("value", "last"))
-        .rename(columns={"value": col_name_from(tsv_name)}))
+                    .agg(value=("value", "last"))
+                    .rename(columns={"value": col_value}))
     return series
+
+
 
 def merge_wide(files: List[str]) -> pd.DataFrame:
     """Outer-join all TSVs on date."""

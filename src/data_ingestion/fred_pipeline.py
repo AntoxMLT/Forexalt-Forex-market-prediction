@@ -1,10 +1,4 @@
-"""FRED pipeline (CSV-only) with incremental upsert — GitLab CI Schedules only.
-
-- Exécution *one-shot* (pas de scheduler local) : GitLab CI Schedules déclenche le pipeline (ex: 23:00 Europe/Paris).
-- Overrides via variables d'env : FRED_SERIES (comma), FRED_START_DATE, FRED_OUT_DIR.
-"""
 from __future__ import annotations
-
 import argparse
 import csv
 import logging
@@ -13,7 +7,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, List
-
 import pandas as pd
 import requests
 
