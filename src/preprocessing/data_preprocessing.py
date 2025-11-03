@@ -3,15 +3,13 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Union
 
-def build_data(
-    data_dir: Path,
+def build_data(data_dir: Path,
     processed_dir: Path,
     master_variable_name: str,
     file_mapping: Dict[str, str],
     processed_col_mapping: Dict[str, str],
     variables_voulues: List[str],
-    verbose: bool = True
-) -> pd.DataFrame:
+    verbose: bool = True) -> pd.DataFrame:
     """
     Charge, fusionne et rééchantillonne les données brutes et traitées 
     sur la base d'un index maître, et sauvegarde le résultat final.
