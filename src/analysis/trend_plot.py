@@ -3,7 +3,7 @@ import plotly.graph_objects as go
 
 ##### GLOBAL STYLE SETTINGS #####
 BRAND_GREEN = "#007F5F"
-BACKGROUND = "#D9D9D9"
+BACKGROUND = "#FFFFFF"
 TEXT_COLOR = BRAND_GREEN
 
 COMMON_LAYOUT = dict(
