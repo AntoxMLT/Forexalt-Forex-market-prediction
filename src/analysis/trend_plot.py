@@ -241,7 +241,8 @@ def plot_macro_group(df: pd.DataFrame, cols: list, title: str) -> go.Figure:
             y=df_plot[col],
             mode='lines',
             name=col,
-            line=dict(width=2)
+            line=dict(width=2, color=BRAND_GREEN)
+            
         ))
 
     fig.update_layout(
