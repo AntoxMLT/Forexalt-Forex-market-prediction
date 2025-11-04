@@ -159,8 +159,10 @@ def write_csv_incremental(logical_name: str,
     for d, v in rows:
         try:
             ts = pd.to_datetime(d)
-        except Exception:
+        except (ValueError, TypeError) as exc:
+            logger.debug("Skip invalid date %r: %s", d, exc)
             continue
+
         if ts > last:
             new_rows.append((d, v))
 
@@ -238,11 +240,9 @@ def collect_all(
     any_fail = False
 
     try:
-        if FRED_API_KEY:
-            masked = f"{FRED_API_KEY[:4]}…{FRED_API_KEY[-4:]}" if len(FRED_API_KEY) >= 8 else "****"
-            logger.info("FRED_API_KEY detected: %s", masked)
-    except Exception:
-        pass
+        logger.info("FRED_API_KEY detected: %s", masked)
+    except Exception as exc:
+        logger.debug("Unable to log masked API key: %s", exc)
 
     for logical_name, series_id in series.items():
         try:

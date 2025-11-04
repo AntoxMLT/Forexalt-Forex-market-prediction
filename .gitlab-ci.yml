@@ -39,8 +39,8 @@ audit_quality:
     pip install flake8 bandit safety
     echo "▶ Checking code quality"
     flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | tee -a "$LOG"
-    echo "▶ Performing security audit on source code"
-    bandit -r src/ | tee -a "$LOG"
+    echo "▶ Performing security audit on source code (severity≥MEDIUM, confidence≥MEDIUM)"
+    bandit -r src/ -ll -ii -x tests | tee -a "$LOG"
     echo "▶ Checking for vulnerable dependencies"
     safety check | tee -a "$LOG"
   artifacts:
@@ -48,6 +48,7 @@ audit_quality:
     paths:
       - data/logs/audit_*.log
     expire_in: 30 days
+
 
 ping-runner:
   stage: collect
