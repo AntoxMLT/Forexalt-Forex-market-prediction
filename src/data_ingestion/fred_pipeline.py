@@ -178,9 +178,9 @@ def write_csv_incremental(logical_name: str,
 
 def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     """
-    Si la série est quotidienne (pas ~1-3 jours et plusieurs weekdays),
-    ajoute des lignes pour samedi/dimanche en recopiant la valeur du vendredi.
-    Ne touche pas aux jours ouvrés manquants.
+    If the series is daily (not ~1-3 days and several weekdays),    
+    add lines for Saturday/Sunday by copying the value from Friday.   
+    Do not touch the missing working days.
     """
     if not csv_path.exists():
         return
@@ -231,16 +231,19 @@ def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     out.to_csv(csv_path, index=False)
 
 
-def collect_all(
-    series: Mapping[str, str] = SERIES,
+def collect_all(series: Mapping[str, str] = SERIES,
     start: str = DEFAULT_START_DATE,
-    out_dir: Path = RAW_DIR,
-) -> None:
+    out_dir: Path = RAW_DIR,) -> None:
     """Fetch each configured series and upsert its CSV."""
     any_fail = False
 
     try:
-        logger.info("FRED_API_KEY detected: %s", masked)
+        key = os.getenv("FRED_API_KEY")
+        if key:
+            masked = f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}" if len(key) > 8 else "*" * len(key)
+            logger.info("FRED_API_KEY present (masked): %s", masked)
+        else:
+            logger.warning("FRED_API_KEY not set – some FRED requests may be skipped.")
     except Exception as exc:
         logger.debug("Unable to log masked API key: %s", exc)
 
