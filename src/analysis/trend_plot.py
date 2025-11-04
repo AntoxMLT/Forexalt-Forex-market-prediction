@@ -1,3 +1,9 @@
+# ============================================================
+# Create interactive Plotly visualizations for exchange rates,
+# volatility, cumulative performance, and macroeconomic data.
+# ============================================================
+# [ADDED] Added standardized header consistent with your other scripts.
+
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -34,6 +40,7 @@ COMMON_LAYOUT = dict(
 def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Figure:
     """
     Create an interactive chart for an USD/X exchange rate.
+
     Parameters
     ----------
     df : pd.DataFrame
@@ -209,7 +216,7 @@ def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Fi
 
 
 ##### MACROECONOMIC INDICATORS GROUP #####
-def plot_macro_group(df: pd.DataFrame, cols: list, title: str) -> go.Figure:
+def plot_macro_group(df: pd.DataFrame, cols: list[str], title: str) -> go.Figure:
     """
     Create an interactive chart for a group of macroeconomic indicators
 
