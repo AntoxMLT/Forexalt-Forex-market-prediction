@@ -33,3 +33,4 @@ Thumbs.db
 # Secrets (never commit!)
 .env
 .env.*
+*.ipynb

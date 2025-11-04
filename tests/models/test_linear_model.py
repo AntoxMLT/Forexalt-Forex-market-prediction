@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 from statsmodels.regression.linear_model import RegressionResultsWrapper
 
-from models.modeling import linear_regression
+from models.linear_model import linear_regression
 
 def test_linear_regression():
     """

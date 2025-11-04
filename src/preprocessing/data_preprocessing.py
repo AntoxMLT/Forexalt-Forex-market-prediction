@@ -1,3 +1,8 @@
+# ============================================================
+# Build and save a unified dataset from raw and processed 
+# macroeconomic data sources for the ForeXalt project.
+# ============================================================
+
 import pandas as pd
 import logging
 from pathlib import Path
@@ -11,11 +16,33 @@ def build_data(data_dir: Path,
     variables_voulues: List[str],
     verbose: bool = True) -> pd.DataFrame:
     """
-    Charge, fusionne et rééchantillonne les données brutes et traitées 
-    sur la base d'un index maître, et sauvegarde le résultat final.
+    Load, merge, and resample raw and processed datasets based on a master index, 
+    then save the final unified dataset.
+
+    Parameters
+    ----------
+    data_dir : Path
+        Directory containing raw data files.
+    processed_dir : Path
+        Directory for processed outputs and intermediate files.
+    master_variable_name : str
+        Name of the master variable used as the time reference.
+    file_mapping : dict
+        Maps variable names to their respective CSV filenames.
+    processed_col_mapping : dict
+        Maps processed variable names to column names in euro_merged.csv.
+    variables_voulues : list
+        List of variables to include in the final dataset.
+    verbose : bool, optional
+        Print progress information, by default True.
+
+    Returns
+    -------
+    pd.DataFrame
+        A merged and forward-filled DataFrame saved as 'data_for_model.csv'.
     """
     
-    # --- 1. Chargement de l'index de la cible ---
+    # --- 1. Load the master variable index ---
     if verbose:
         print(f"Étape 1 : Chargement de l'index de la cible ('{master_variable_name}')...")
     
@@ -34,7 +61,7 @@ def build_data(data_dir: Path,
     except FileNotFoundError:
         raise FileNotFoundError(f"ERREUR CRITIQUE : Le fichier maître '{master_file_path}' est introuvable.")
 
-    # --- 2. Chargement du fichier euro_merged.csv ---
+    # --- 2. Load the euro_merged.csv file (if available) ---
     euro_merged_path = processed_dir / "euro_merged.csv"
     try:
         df_euro = pd.read_csv(euro_merged_path, parse_dates=['date'], index_col='date')
@@ -44,7 +71,7 @@ def build_data(data_dir: Path,
         df_euro = None
         logging.warning("ATTENTION : euro_merged.csv non trouvé, les variables EU_* seront ignorées.")
 
-    # --- 3. Chargement et resampling des autres variables ---
+    # --- 3. Load and resample other variables ---
     if verbose:
         print("\nÉtape 2 : Chargement et resampling des autres variables...")
         
@@ -53,7 +80,7 @@ def build_data(data_dir: Path,
             continue
 
         try:
-            # Cas 1 : Variable européenne (EU_*)
+            # Case 1: European variables (EU_*)
             if var_name.startswith("EU_"):
                 if df_euro is None:
                     logging.warning(f"  -> ATTENTION : '{var_name}' ignoré car euro_merged.csv est introuvable.")
@@ -75,7 +102,7 @@ def build_data(data_dir: Path,
                     else:
                          print(f"  -> OK : '{var_name}' chargé depuis euro_merged.csv et resamplé.")
 
-            # Cas 2 : Variable US / autre (depuis /raw)
+            # Case 2: US or other variables (from /raw)
             else:
                 file_name = file_mapping.get(var_name)
                 if not file_name:
@@ -96,7 +123,7 @@ def build_data(data_dir: Path,
         except Exception as e:
             logging.error(f"  -> ERREUR : Impossible de charger '{var_name}': {e}")
             
-    # --- 4. Sauvegarde du fichier final (AJOUTÉ) ---
+    # --- 4. Save the final DataFrame ---
     output_file_name = "data_for_model.csv"
     output_path = processed_dir / output_file_name
     
@@ -104,10 +131,10 @@ def build_data(data_dir: Path,
         print("\nÉtape 3 : Sauvegarde du DataFrame final...")
 
     try:
-        # S'assurer que le dossier 'processed_dir' existe
+        # Ensure the processed directory exists
         processed_dir.mkdir(parents=True, exist_ok=True) 
         
-        # Sauvegarder le DataFrame
+        # Save the final DataFrame as CSV
         df_final.to_csv(output_path)
         
         if verbose:
@@ -115,7 +142,6 @@ def build_data(data_dir: Path,
             
     except Exception as e:
         logging.error(f"ERREUR CRITIQUE : Impossible de sauvegarder le DataFrame dans {output_path}: {e}")
-        # On peut choisir de lever l'exception ou juste retourner le DataFrame
         raise
 
     return df_final
