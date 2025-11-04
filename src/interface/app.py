@@ -171,6 +171,14 @@ def sidebar_router() -> str:
     
     return st.session_state["route"]
 
+def explain(md: str):
+    st.markdown(
+        f"""
+        <div class="fx-explain">{md}</div>
+        """,
+        unsafe_allow_html=True,
+    )
+
 # -----------------------------------------------------------------------------
 # Disclaimer modal — reject => stop
 # -----------------------------------------------------------------------------
@@ -262,118 +270,97 @@ def render_home(df: pd.DataFrame):
 # Page: Rates
 # -----------------------------------------------------------------------------
 from datetime import timedelta
-import plotly.graph_objects as go
 import pandas as pd
 import streamlit as st
-
-def _resolve_spread(df: pd.DataFrame):
-    """Retourne (serie_spread, label) ou (None, None) selon colonnes dispo."""
-    if "T10Y2Y" in df.columns:
-        return df["T10Y2Y"], "T10Y2Y (10Y−2Y)"
-    if "T10Y3M" in df.columns:
-        return df["T10Y3M"], "T10Y3M (10Y−3M)"
-    if "T10YFF" in df.columns:
-        return df["T10YFF"], "T10YFF (10Y−FedFunds)"
-    if {"DGS10","DGS2"}.issubset(df.columns):
-        return df["DGS10"] - df["DGS2"], "DGS10 − DGS2"
-    if {"GS10","GS2"}.issubset(df.columns):
-        return df["GS10"] - df["GS2"], "GS10 − GS2"
-    return None, None
+import plotly.graph_objects as go  # (utile si tu veux ajouter des traces custom)
 
 def render_rates(df: pd.DataFrame):
-    st.title("📊 Exchange Rate (USD/EUR)")
+    st.title("📊 Exchange Rate (EUR/USD)")
 
     if df.empty:
         st.warning("No data available.")
         return
 
-    # Ensure USD_EUR
-    if "USD_EUR" not in df.columns:
-        if "EURUSD" in df.columns:
+    # Ensure EURUSD
+    if "EURUSD" not in df.columns:
+        if "USD_EUR" in df.columns:
             df = df.copy()
-            df["USD_EUR"] = 1.0 / pd.to_numeric(df["EURUSD"], errors="coerce")
+            df["EURUSD"] = 1.0 / pd.to_numeric(df["USD_EUR"], errors="coerce")
         else:
-            st.error("Column `USD_EUR` or `EURUSD` is required.")
+            st.error("Column `EURUSD` or `USD_EUR` is required.")
             return
 
     min_d = df["date"].min().to_pydatetime()
     max_d = df["date"].max().to_pydatetime()
 
-    # --- Slider live (pas de bouton Apply)
+    # Slider live
     default_range = st.session_state.get("rates_period", (min_d, max_d))
     d1, d2 = st.slider(
         "Select period:",
-        min_value=min_d,
-        max_value=max_d,
-        value=default_range,
-        step=timedelta(days=1),
-        format="YYYY-MM-DD",
-        key="rates_slider",
+        min_value=min_d, max_value=max_d, value=default_range,
+        step=timedelta(days=1), format="YYYY-MM-DD", key="rates_slider",
     )
     if (d1, d2) != default_range:
         st.session_state["rates_period"] = (d1, d2)
 
-    # Subset commun
+    # Subset
     mask = (df["date"] >= d1) & (df["date"] <= d2)
-    subset = df.loc[mask, ["date", "USD_EUR"]].dropna()
+    subset = df.loc[mask, ["date", "EURUSD"]].dropna()
 
-    # --- 1) Taux de change (ta fonction)
-    try:
-        from src.analysis.trend_plot import plot_exchange_rate
-        fig = plot_exchange_rate(subset, "USD_EUR", ma_window=30)
+    # 1) Taux de change — appel direct
+    from src.analysis.trend_plot import plot_exchange_rate
+    fig = plot_exchange_rate(subset, "EURUSD", ma_window=30)
 
-        # anti-coupe des labels min/max
-        ymin, ymax = float(subset["USD_EUR"].min()), float(subset["USD_EUR"].max())
-        span = max(ymax - ymin, 1e-6)
-        fig.update_layout(height=650, margin=dict(l=40, r=20, t=90, b=60))
-        fig.update_yaxes(range=[ymin - 0.02*span, ymax + 0.10*span], automargin=True)
-        for tr in getattr(fig, "data", []):
-            if getattr(tr, "type", "") == "scatter":
-                tr.update(cliponaxis=False)
-    except Exception as e:
-        st.warning(f"plot_exchange_rate unavailable ({e}). Using a basic line plot.")
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(x=subset["date"], y=subset["USD_EUR"], mode="lines", name="USD_EUR"))
-        fig.update_layout(
-            title="USD/EUR — Trend",
-            xaxis_title="Date", yaxis_title="USD/EUR",
-            height=650, margin=dict(l=40, r=20, t=90, b=60),
+    # Anti-coupure min/max et lisibilité
+    ymin, ymax = float(subset["EURUSD"].min()), float(subset["EURUSD"].max())
+    span = max(ymax - ymin, 1e-6)
+    fig.update_layout(height=650, margin=dict(l=40, r=20, t=90, b=60))
+    fig.update_yaxes(range=[ymin - 0.02*span, ymax + 0.10*span], automargin=True)
+    for tr in getattr(fig, "data", []):
+        if getattr(tr, "type", "") == "scatter":
+            tr.update(cliponaxis=False)
+
+    # ➜ Paragraphe explicatif (EUR/USD)
+    st.markdown(
+        """
+**What this shows — EUR/USD**  
+- Price of **1 euro in US dollars** over the selected period.  
+- The dotted line is the **30-day moving average**.  
+- **Min/Max** markers are computed on the visible window.
+        """
+    )
+    st.plotly_chart(fig, width="stretch")
+
+    # 2) Deux colonnes : chômage US et spread stationnaire 10Y
+    col1, col2 = st.columns(2)
+    H = 380
+
+    # 2a) US Unemployment (US_u)
+    with col1:
+        from src.analysis.trend_plot import plot_macro_group
+        dfu = df.loc[mask, ["date", "US_u"]].dropna()
+        fig_u = plot_macro_group(dfu, ["US_u"], "US Unemployment Rate")
+        fig_u.update_layout(
+            height=H, margin=dict(l=40, r=20, t=60, b=50),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
 
-    st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig_u, width="stretch")
 
-    # --- 2) Colonne gauche : UNRATE (taux de chômage US)
-    col1, col2 = st.columns(2)
-    with col1:
-        if "US_u" in df.columns:
-            try:
-                from src.analysis.trend_plot import plot_macro_group, COMMON_LAYOUT
-                dfu = df.loc[mask, ["date", "US_u"]].dropna()
-                fig_u = plot_macro_group(dfu, ["US_u"], "US Unemployment Rate (US_u)")
-                fig_u.update_layout(height=360, margin=dict(l=40, r=20, t=60, b=50))
-            except Exception:
-                dfu = df.loc[mask, ["date", "US_u"]].dropna()
-                fig_u = go.Figure()
-                fig_u.add_trace(go.Scatter(x=dfu["date"], y=dfu["US_u"], mode="lines", name="US_u"))
-                fig_u.update_layout(title="US Unemployment Rate (US_u)", xaxis_title="Date", yaxis_title="Percent",
-                                    height=360, margin=dict(l=40, r=20, t=60, b=50))
-            st.plotly_chart(fig_u, width="stretch")
-        else:
-            st.info("US_u not found in data.")
-
-    # --- 3) Colonne droite : Spread de taux stationnaire (Δ spread)
-        
-    # --- 3) Colonne droite : Stationary 10Y spread (US_TY10 − EU_TY10)
+    # 2b) Stationary 10Y spread (US_TY10 − EU_TY10)
     with col2:
         from src.analysis.trend_plot import plot_stationary_spread
-
         df_sp = df.loc[mask, ["date", "US_TY10", "EU_TY10"]].dropna()
-        fig_sp = plot_stationary_spread(
-            df_sp, us_col="US_TY10", eu_col="EU_TY10", ma_window=200
-    )
-    fig_sp.update_layout(height=360, margin=dict(l=40, r=20, t=60, b=50))
-    st.plotly_chart(fig_sp, width="stretch")
+        fig_sp = plot_stationary_spread(df_sp, us_col="US_TY10", eu_col="EU_TY10", ma_window=200)
+        fig_sp.update_layout(
+            height=H, margin=dict(l=40, r=20, t=60, b=50),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
+        
+
+
+        st.plotly_chart(fig_sp, width="stretch")
+
 
 
 
