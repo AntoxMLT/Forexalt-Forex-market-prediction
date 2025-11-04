@@ -5,29 +5,9 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONUNBUFFERED: "1"
 
-stages: [collect, merge]
-
-workflow:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
-
-ping-runner:
-  stage: collect
-  tags: [docker]
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
-  script:
-    - echo "Runner is alive"
-    - uname -a
-    - python --version || true
-  timeout: 10m
+stages: [audit, collect, merge]
 
 .default_python:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
   before_script:
     - apt-get update -y
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
@@ -44,10 +24,52 @@ ping-runner:
       - data/logs/*.log
     expire_in: 30 days
 
+audit_quality:
+  stage: audit
+  tags: [docker]
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: always
+    - when: never
+  script: |
+    set -euo pipefail
+    LOG="data/logs/audit_$(date -u +%Y%m%dT%H%M%SZ).log"
+    echo "🔍 Starting quality audit..." | tee -a "$LOG"
+    pip install flake8 bandit safety
+    echo "▶ Checking code quality"
+    flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | tee -a "$LOG"
+    echo "▶ Performing security audit on source code"
+    bandit -r src/ | tee -a "$LOG"
+    echo "▶ Checking for vulnerable dependencies"
+    safety check | tee -a "$LOG"
+  artifacts:
+    when: always
+    paths:
+      - data/logs/audit_*.log
+    expire_in: 30 days
+
+ping-runner:
+  stage: collect
+  tags: [docker]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - echo "Runner is alive"
+    - uname -a
+    - python --version || true
+  timeout: 10m
+
 collect:eurostat:
   stage: collect
   tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   script: |
     set -euo pipefail
     LOG="data/logs/collect_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
@@ -61,6 +83,10 @@ collect:fred:
   stage: collect
   tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   script: |
     set -euo pipefail
     LOG="data/logs/collect_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
@@ -74,6 +100,10 @@ merge:eurostat:
   stage: merge
   tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: collect:eurostat
       artifacts: true
@@ -90,6 +120,10 @@ merge:fred:
   stage: merge
   tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: collect:fred
       artifacts: true
@@ -106,6 +140,10 @@ merge:final:
   stage: merge
   tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: merge:eurostat
       artifacts: true
