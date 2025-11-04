@@ -5,16 +5,29 @@ variables:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONUNBUFFERED: "1"
 
-default:
-  tags: [docker]       
-  cache:
-    key: "pip-cache"
-    paths:
-      - ~/.cache/pip
-
 stages: [collect, merge]
 
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
+
+ping-runner:
+  stage: collect
+  tags: [docker]
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
+  script:
+    - echo "Runner is alive"
+    - uname -a
+    - python --version || true
+  timeout: 10m
+
 .default_python:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+    - when: never
   before_script:
     - apt-get update -y
     - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
@@ -30,12 +43,10 @@ stages: [collect, merge]
       - data/processed/*.csv
       - data/logs/*.log
     expire_in: 30 days
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
 collect:eurostat:
   stage: collect
+  tags: [docker]
   extends: .default_python
   script: |
     set -euo pipefail
@@ -48,6 +59,7 @@ collect:eurostat:
 
 collect:fred:
   stage: collect
+  tags: [docker]
   extends: .default_python
   script: |
     set -euo pipefail
@@ -60,6 +72,7 @@ collect:fred:
 
 merge:eurostat:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: collect:eurostat
@@ -75,6 +88,7 @@ merge:eurostat:
 
 merge:fred:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: collect:fred
@@ -90,6 +104,7 @@ merge:fred:
 
 merge:final:
   stage: merge
+  tags: [docker]
   extends: .default_python
   needs:
     - job: merge:eurostat

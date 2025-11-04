@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 import os
-import requests
+import requests  
 from requests import Response
+import re 
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -133,6 +134,21 @@ def _parse_wide(tsv_text: str) -> Tuple[str, List[str], Dict[str, Dict[str, str]
         for t, val in zip(time_cols, values):
             row[t] = val
     return key_header, time_cols, rows_map
+
+def _normalize_time(s: str) -> str:
+    s = s.strip()
+    if re.fullmatch(r"\d{4}$", s):          
+        return s
+    if re.fullmatch(r"\d{4}-\d{2}$", s):     
+        return s
+    if re.fullmatch(r"\d{4}M\d{2}$", s):    
+        return f"{s[:4]}-{s[-2:]}"
+    if re.fullmatch(r"\d{4}Q[1-4]$", s):   
+        q = int(s[-1])
+        month = {1: "01", 2: "04", 3: "07", 4: "10"}[q]
+        return f"{s[:4]}-{month}"
+    return s
+
 
 def _time_key(t: str) -> Tuple[int, int]:
     """Sort helper: 'YYYY' → (YYYY, 0), 'YYYY-MM' → (YYYY, MM)."""
