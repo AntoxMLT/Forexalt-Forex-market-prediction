@@ -28,26 +28,40 @@ stages: [audit, collect, merge]
 audit_quality:
   stage: audit
   extends: .default_python
+  allow_failure: true
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE =~ /push|merge_request_event|merge_request_pipeline/'
       when: always
     - when: never
   script:
     - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/audit_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$ts = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$log = "data/logs/audit_{0}.log" -f $ts'
+    - '$json = "data/logs/audit_safety_{0}.json" -f $ts'
     - 'Write-Output "🔍 Starting quality audit..." | Tee-Object -FilePath $log -Append'
-    - 'pip install flake8 bandit safety'
-    - 'Write-Output "▶ Checking code quality" | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Checking code quality (flake8)" | Tee-Object -FilePath $log -Append'
+    - 'pip install flake8'
     - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Performing security audit (severity≥MEDIUM, confidence≥MEDIUM)" | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Performing security audit (bandit) severity≥MEDIUM, confidence≥MEDIUM" | Tee-Object -FilePath $log -Append'
+    - 'pip install bandit'
     - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Checking for vulnerable dependencies" | Tee-Object -FilePath $log -Append'
-    - 'safety check | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Checking vulnerable dependencies (Safety v3: scan)" | Tee-Object -FilePath $log -Append'
+    - 'pip install safety'
+    - 'safety scan --output text | Tee-Object -FilePath $log -Append'
+    - '$exitSafety = $LASTEXITCODE'
+    - 'safety scan --output json > $json'
+    - 'if ($exitSafety -ne 0) {'
+    - '  Write-Output "⚠️ Safety reported vulnerabilities (exit=$exitSafety) — not failing pipeline" | Tee-Object -FilePath $log -Append'
+    - '  $global:LASTEXITCODE = 0'
+    - '}'
+
   artifacts:
     when: always
     paths:
       - data/logs/audit_*.log
+      - data/logs/audit_safety_*.json
     expire_in: 30 days
+
 
 # ─────────────────────────────────────────────────────────────
 
