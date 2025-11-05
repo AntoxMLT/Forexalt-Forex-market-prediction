@@ -1,3 +1,8 @@
+# ============================================================
+# Generate heatmaps to visualize correlation relationships
+# between foreign exchange rates and economic indicators.
+# ============================================================
+
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns

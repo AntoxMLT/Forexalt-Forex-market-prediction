@@ -1,9 +1,24 @@
+# ============================================================
+# Compute and analyze key performance metrics for financial
+# variables such as exchange rates or market indicators.
+# ============================================================
+
 import pandas as pd
 
-def calculate_drawdown(series):
+def calculate_drawdown(series: pd.Series) -> tuple[pd.Series, float]:
     """
-    Compute drawdown (%) and the maximum drawdown value.
-    Returns both the drawdown series and the maximum drawdown.
+    Compute the drawdown series (%) and the maximum drawdown value.
+
+    Parameters
+    ----------
+    series : pd.Series
+        Time series of price or index values.
+
+    Returns
+    -------
+    tuple[pd.Series, float]
+        - Drawdown series in percentage (%)
+        - Maximum drawdown value in percentage (%)
     """
     cummax = series.cummax()
     drawdown = (series - cummax) / cummax * 100
@@ -11,7 +26,7 @@ def calculate_drawdown(series):
     return drawdown, max_drawdown
 
 
-def analyze_variable(df: pd.DataFrame, col: str, window: int = 30, visible_days: int = None):
+def analyze_variable(df: pd.DataFrame, col: str, window: int = 30, visible_days: int = None) -> dict[str, float | str]:
     """
     Analyze a financial variable / rate  and return summary statistics.
 
@@ -43,6 +58,11 @@ def analyze_variable(df: pd.DataFrame, col: str, window: int = 30, visible_days:
             "Window (days)": int,
             "Visible Period (days)": int | str
         }
+
+    Raises
+    ------
+    ValueError
+        If the specified column is missing from the DataFrame.
     """
     if col not in df.columns:
         raise ValueError(f"Column '{col}' not found in DataFrame.")

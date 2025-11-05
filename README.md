@@ -85,7 +85,7 @@ poetry run python -m src.main
 - **`documents/`** 📂
     - Includes documentation related to the project.
         - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
-        - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the second sprint review
+        - `forexalt_customer_presentation_sprint_2.pptx` : Presentation slides for the second sprint review
         - `logigramme_forexalt.png` : Diagram illustrating the interface logic
         - `report_forexalt.pdf` : Documentation detailing our product
         - `roadmap_forexalt.pdf` : The planning of this project
