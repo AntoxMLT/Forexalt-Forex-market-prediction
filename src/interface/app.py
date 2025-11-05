@@ -5,6 +5,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import pickle
+import subprocess
+import sys
 
 # -----------------------------------------------------------------------------
 # App config
@@ -198,6 +200,32 @@ def show_disclaimer_once():
 # -----------------------------------------------------------------------------
 # Page: Home
 # -----------------------------------------------------------------------------
+def run_update_database():
+    """Run the update_database.py script and display logs in Streamlit."""
+    update_script = Path(__file__).resolve().parents[1] / "preprocessing" / "update_database.py"
+
+    if not update_script.exists():
+        st.error(f"Script not found: {update_script}")
+        return
+
+    with st.spinner("Updating FRED and Eurostat databases... This may take a few minutes"):
+        try:
+            result = subprocess.run(
+                [sys.executable, str(update_script)],
+                capture_output=True,
+                text=True
+            )
+
+            if result.returncode == 0:
+                st.success("Database successfully updated!")
+                st.code(result.stdout, language="bash")
+            else:
+                st.error("An error occurred during the update.")
+                st.code(result.stderr, language="bash")
+
+        except Exception as e:
+            st.error(f"Unexpected error: {e}")
+
 def render_home(df: pd.DataFrame):
     st.markdown('<h1 class="fx-title">Welcome to ForeXalt</h1>', unsafe_allow_html=True)
     st.caption("Manage the project, visualize exchange rates, and run a **t→t+1** prediction.")
@@ -220,6 +248,17 @@ def render_home(df: pd.DataFrame):
 
         with st.expander("Data preview (first 10 rows)"):
             st.dataframe(df.head(10),width="stretch")
+
+    st.divider()
+    st.subheader("Manual Database Update")
+
+    st.caption(
+        "Click the button below to fetch new data from FRED and Eurostat, "
+        "rebuild all merged datasets, and refresh the processed files."
+    )
+
+    if st.button("Update Database", type="primary", use_container_width=True):
+        run_update_database()
 
     st.divider()
     st.markdown(
