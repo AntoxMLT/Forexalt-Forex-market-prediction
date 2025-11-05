@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 
 ##### GLOBAL STYLE SETTINGS #####
 BRAND_GREEN = "#007F5F"
-BACKGROUND = "#D9D9D9"
+BACKGROUND = "#FFFFFF"
 TEXT_COLOR = BRAND_GREEN
 
 COMMON_LAYOUT = dict(
@@ -248,7 +248,8 @@ def plot_macro_group(df: pd.DataFrame, cols: list[str], title: str) -> go.Figure
             y=df_plot[col],
             mode='lines',
             name=col,
-            line=dict(width=2)
+            line=dict(width=2, color=BRAND_GREEN)
+            
         ))
 
     fig.update_layout(
