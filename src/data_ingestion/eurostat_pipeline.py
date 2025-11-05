@@ -64,8 +64,9 @@ def _retrying_get(url: str) -> Response:
             logger.warning("GET failed (%s/%s) for %s: %s", attempt, MAX_RETRIES, url, exc)
             if attempt < MAX_RETRIES:
                 time.sleep(RETRY_BACKOFF_SECONDS * attempt)
-    assert last_exc is not None
-    raise last_exc
+    if last_exc is not None:
+       raise last_exc
+    raise RuntimeError("Unexpected state: no exception captured but retry failed")
 
 def _is_gzip(data: bytes) -> bool:
     return len(data) >= 2 and data[0] == 0x1F and data[1] == 0x8B
