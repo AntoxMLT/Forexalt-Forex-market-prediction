@@ -32,7 +32,7 @@ audit_quality:
     - if: '$CI_PIPELINE_SOURCE =~ /push|merge_request_event|merge_request_pipeline/'
       when: always
     - when: never
-    script:
+  script:
     - '$ErrorActionPreference = "Stop"'
     - '$ts   = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - '$log  = "data/logs/audit_{0}.log" -f $ts'
