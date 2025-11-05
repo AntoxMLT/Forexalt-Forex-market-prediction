@@ -35,30 +35,30 @@ audit_quality:
     - when: never
   script:
     - '$ErrorActionPreference = "Stop"'
-    - '$ts = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - '$log = "data/logs/audit_{0}.log" -f $ts'
-    - '$json = "data/logs/audit_safety_{0}.json" -f $ts'
+    - '$ts   = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$log  = "data/logs/audit_{0}.log" -f $ts'
+    - '$json = "data/logs/audit_pip_audit_{0}.json" -f $ts'
     - 'Write-Output "🔍 Starting quality audit..." | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Checking code quality (flake8)" | Tee-Object -FilePath $log -Append'
     - 'pip install flake8'
     - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Performing security audit (bandit) severity≥MEDIUM, confidence≥MEDIUM" | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Performing security audit (bandit)" | Tee-Object -FilePath $log -Append'
     - 'pip install bandit'
     - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Checking vulnerable dependencies (Safety v3: scan)" | Tee-Object -FilePath $log -Append'
-    - 'pip install safety'
-    - 'safety scan --output screen | Tee-Object -FilePath $log -Append'
-    - '$exitSafety = $LASTEXITCODE'
-    - 'safety scan --output json > $json'
-    - 'if ($exitSafety -ne 0) {'
-    - '  Write-Output "⚠️ Safety reported vulnerabilities (exit=$exitSafety) — not failing pipeline" | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Checking vulnerable dependencies (pip-audit)" | Tee-Object -FilePath $log -Append'
+    - 'pip install pip-audit'
+    - 'pip-audit | Tee-Object -FilePath $log -Append'
+    - '$exitAudit = $LASTEXITCODE'
+    - 'pip-audit -f json -o $json'
+    - 'if ($exitAudit -ne 0) {'
+    - '  Write-Output "⚠️ pip-audit reported vulnerabilities (exit=$exitAudit) — not failing pipeline" | Tee-Object -FilePath $log -Append'
     - '  $global:LASTEXITCODE = 0'
     - '}'
   artifacts:
     when: always
     paths:
       - data/logs/audit_*.log
-      - data/logs/audit_safety_*.json
+      - data/logs/audit_pip_audit_*.json  
     expire_in: 30 days
 
 
