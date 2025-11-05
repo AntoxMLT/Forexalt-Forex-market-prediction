@@ -90,8 +90,8 @@ collect:eurostat:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat ingest" | Tee-Object -FilePath $log -Append'
-    - 'python src/data_ingestion/eurostat_pipeline.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat ingest" | Out-File -FilePath $log -Append'
+    - 'python src/data_ingestion/eurostat_pipeline.py *>> $log; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
   artifacts:
     paths:
       - data/raw/*.tsv
@@ -108,8 +108,8 @@ collect:fred:
     - '$log = "data/logs/collect_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - '$start = if ($env:FRED_START_DATE) { $env:FRED_START_DATE } else { "2015-01-01" }'
     - '$out   = if ($env:FRED_OUT_DIR)     { $env:FRED_OUT_DIR }     else { "data/raw" }'
-    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Tee-Object -FilePath $log -Append'
-    - 'python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Out-File -FilePath $log -Append'
+    - 'python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>> $log; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
   artifacts:
     paths:
       - data/raw/*.csv
@@ -128,8 +128,8 @@ merge:eurostat:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/eurostat_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat merge" | Out-File -FilePath $log -Append'
+    - 'python src/preprocessing/eurostat_merged.py *>> $log; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
   artifacts:
     paths:
       - data/processed/euro_merged.csv
@@ -147,8 +147,8 @@ merge:fred:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ FRED merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ FRED merge" | Out-File -FilePath $log -Append'
+    - 'python src/preprocessing/fred_merged.py *>> $log; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
   artifacts:
     paths:
       - data/processed/fred_merged.csv
@@ -168,8 +168,8 @@ merge:final:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_final_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat + FRED final merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/euro_fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat + FRED final merge" | Out-File -FilePath $log -Append'
+    - 'python src/preprocessing/euro_fred_merged.py *>> $log; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
   artifacts:
     paths:
       - data/processed/euro_fred_final.csv
