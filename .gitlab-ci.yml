@@ -38,18 +38,21 @@ audit_quality:
     - '$ts   = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - '$log  = "data/logs/audit_{0}.log" -f $ts'
     - '$json = "data/logs/audit_pip_audit_{0}.json" -f $ts'
-    - 'Write-Output "🔍 Starting quality audit..." | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Checking code quality (flake8)" | Tee-Object -FilePath $log -Append'
-    - 'pip install flake8'
+    - 'Write-Output "🔍 Starting quality audit (Poetry)..." | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Installing tools: flake8, bandit, poetry, pip-audit" | Tee-Object -FilePath $log -Append'
+    - 'pip install flake8 bandit poetry pip-audit | Tee-Object -FilePath $log -Append'
+    - 'poetry --version | Tee-Object -FilePath $log -Append'
     - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Performing security audit (bandit)" | Tee-Object -FilePath $log -Append'
-    - 'pip install bandit'
     - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Checking vulnerable dependencies (pip-audit)" | Tee-Object -FilePath $log -Append'
-    - 'pip install pip-audit'
-    - 'pip-audit | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Ensuring poetry.lock exists" | Tee-Object -FilePath $log -Append'
+    - 'if (!(Test-Path "poetry.lock")) { Write-Output "poetry.lock not found → running poetry lock"; poetry lock --no-interaction | Tee-Object -FilePath $log -Append }'
+    - 'Write-Output "▶ Exporting Poetry dependencies (main) to req.lock" | Tee-Object -FilePath $log -Append'
+    - 'poetry export -f requirements.txt --output req.lock --without-hashes | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Auditing dependencies with pip-audit (main)" | Tee-Object -FilePath $log -Append'
+    - 'pip-audit -r req.lock | Tee-Object -FilePath $log -Append'
     - '$exitAudit = $LASTEXITCODE'
-    - 'pip-audit -f json -o $json'
+    - 'pip-audit -r req.lock -f json -o $json'
     - 'if ($exitAudit -ne 0) {'
     - '  Write-Output "⚠️ pip-audit reported vulnerabilities (exit=$exitAudit) — not failing pipeline" | Tee-Object -FilePath $log -Append'
     - '  $global:LASTEXITCODE = 0'
@@ -57,14 +60,13 @@ audit_quality:
   artifacts:
     when: always
     paths:
+      - req.lock
       - data/logs/audit_*.log
-      - data/logs/audit_pip_audit_*.json  
+      - data/logs/audit_pip_audit_*.json
     expire_in: 30 days
 
 
-
 # ─────────────────────────────────────────────────────────────
-
 ping-runner:
   stage: collect
   extends: .default_python
@@ -89,7 +91,8 @@ collect:eurostat:
     - when: never
   script:
     - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - 
+   '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - 'Write-Output "▶ Eurostat ingest" | Tee-Object -FilePath $log -Append'
     - 'python src/data_ingestion/eurostat_pipeline.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
