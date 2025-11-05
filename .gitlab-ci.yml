@@ -6,7 +6,7 @@ variables:
 stages: [audit, collect, merge]
 
 .default_python:
-  tags: [shell] 
+  tags: [shell]
   before_script:
     - '$ErrorActionPreference = "Stop"'
     - 'Write-Output "⏱ $(Get-Date -Format o) — Bootstrapping Python env"'
@@ -24,7 +24,6 @@ stages: [audit, collect, merge]
     expire_in: 30 days
 
 # ─────────────────────────────────────────────────────────────
-
 audit_quality:
   stage: audit
   extends: .default_python
@@ -65,7 +64,6 @@ audit_quality:
       - data/logs/audit_pip_audit_*.json
     expire_in: 30 days
 
-
 # ─────────────────────────────────────────────────────────────
 ping-runner:
   stage: collect
@@ -81,7 +79,6 @@ ping-runner:
     - 'python --version'
 
 # ─────────────────────────────────────────────────────────────
-
 collect:eurostat:
   stage: collect
   extends: .default_python
@@ -91,8 +88,7 @@ collect:eurostat:
     - when: never
   script:
     - '$ErrorActionPreference = "Stop"'
-    - 
-   '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - 'Write-Output "▶ Eurostat ingest" | Tee-Object -FilePath $log -Append'
     - 'python src/data_ingestion/eurostat_pipeline.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
@@ -118,7 +114,6 @@ collect:fred:
       - data/raw/*.csv
 
 # ─────────────────────────────────────────────────────────────
-
 merge:eurostat:
   stage: merge
   extends: .default_python
