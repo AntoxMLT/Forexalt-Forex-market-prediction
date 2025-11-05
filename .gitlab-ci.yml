@@ -1,40 +1,19 @@
-image: python:3.11-slim
-
 variables:
   TZ: "Europe/Paris"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   PYTHONUNBUFFERED: "1"
 
-stages: [collect, merge]
-
-workflow:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
-
-ping-runner:
-  stage: collect
-  tags: [docker]
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
-  script:
-    - echo "Runner is alive"
-    - uname -a
-    - python --version || true
-  timeout: 10m
+stages: [audit, collect, merge]
 
 .default_python:
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-    - when: never
+  tags: [shell]
   before_script:
-    - apt-get update -y
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata ca-certificates
-    - ln -fs /usr/share/zoneinfo/Europe/Paris /etc/localtime && dpkg-reconfigure -f noninteractive tzdata
-    - python -m pip install --upgrade pip
-    - pip install requests pandas
-    - mkdir -p data/raw data/processed data/logs
+    - '$ErrorActionPreference = "Stop"'
+    - 'Write-Output "⏱ $(Get-Date -Format o) — Bootstrapping Python env"'
+    - 'python --version'
+    - 'python -m pip install --upgrade pip'
+    - 'pip install requests pandas'
+    - 'New-Item -ItemType Directory -Force -Path data, data/raw, data/processed, data/logs | Out-Null'
   artifacts:
     when: always
     paths:
@@ -44,78 +23,153 @@ ping-runner:
       - data/logs/*.log
     expire_in: 30 days
 
+# ─────────────────────────────────────────────────────────────
+audit_quality:
+  stage: audit
+  extends: .default_python
+  allow_failure: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE =~ /push|merge_request_event|merge_request_pipeline/'
+      when: always
+    - when: never
+    script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$ts   = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$log  = "data/logs/audit_{0}.log" -f $ts'
+    - '$json = "data/logs/audit_pip_audit_{0}.json" -f $ts'
+    - 'Write-Output "🔍 Starting quality audit (Poetry)..." | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Installing tools: flake8, bandit, poetry, poetry-plugin-export, pip-audit" | Tee-Object -FilePath $log -Append'
+    - 'pip install flake8 bandit "poetry==2.2.1" "poetry-plugin-export>=1.8.0" pip-audit | Tee-Object -FilePath $log -Append'
+    - 'poetry --version | Tee-Object -FilePath $log -Append'
+    - 'poetry self show plugins | Tee-Object -FilePath $log -Append'
+    - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Performing security audit (bandit)" | Tee-Object -FilePath $log -Append'
+    - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Ensuring poetry.lock exists" | Tee-Object -FilePath $log -Append'
+    - 'if (!(Test-Path "poetry.lock")) { Write-Output "poetry.lock not found → running poetry lock"; poetry lock --no-interaction | Tee-Object -FilePath $log -Append }'
+    - 'Write-Output "▶ Exporting Poetry dependencies (main) to req.lock" | Tee-Object -FilePath $log -Append'
+    - 'poetry export -f requirements.txt -o req.lock --without-hashes | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Auditing dependencies with pip-audit (main)" | Tee-Object -FilePath $log -Append'
+    - 'pip-audit -r req.lock | Tee-Object -FilePath $log -Append'
+    - '$exitAudit = $LASTEXITCODE'
+    - 'pip-audit -r req.lock -f json -o $json'
+    - 'if ($exitAudit -ne 0) {'
+    - '  Write-Output "⚠️ pip-audit reported vulnerabilities (exit=$exitAudit) — not failing pipeline" | Tee-Object -FilePath $log -Append'
+    - '  $global:LASTEXITCODE = 0'
+    - '}'
+  artifacts:
+    when: always
+    paths:
+      - req.lock
+      - data/logs/audit_*.log
+      - data/logs/audit_pip_audit_*.json
+    expire_in: 30 days
+
+# ─────────────────────────────────────────────────────────────
+ping-runner:
+  stage: collect
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - 'Write-Output "Runner is alive"'
+    - 'Get-ComputerInfo | Select-Object OsName, OsVersion, WindowsProductName, CsSystemType | Format-List'
+    - 'python --version'
+
+# ─────────────────────────────────────────────────────────────
 collect:eurostat:
   stage: collect
-  tags: [docker]
   extends: .default_python
-  script: |
-    set -euo pipefail
-    LOG="data/logs/collect_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
-    echo "▶ Eurostat ingest" | tee -a "$LOG"
-    python src/data_ingestion/eurostat_pipeline.py 2>&1 | tee -a "$LOG"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - 'Write-Output "▶ Eurostat ingest" | Tee-Object -FilePath $log -Append'
+    - 'python src/data_ingestion/eurostat_pipeline.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
     paths:
       - data/raw/*.tsv
 
 collect:fred:
   stage: collect
-  tags: [docker]
   extends: .default_python
-  script: |
-    set -euo pipefail
-    LOG="data/logs/collect_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
-    echo "▶ FRED collect" | tee -a "$LOG"
-    python src/data_ingestion/fred_pipeline.py --start "${FRED_START_DATE:-2015-01-01}" --out "${FRED_OUT_DIR:-data/raw}" 2>&1 | tee -a "$LOG"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$log = "data/logs/collect_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - '$start = if ($env:FRED_START_DATE) { $env:FRED_START_DATE } else { "2015-01-01" }'
+    - '$out   = if ($env:FRED_OUT_DIR)     { $env:FRED_OUT_DIR }     else { "data/raw" }'
+    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Tee-Object -FilePath $log -Append'
+    - 'python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
     paths:
       - data/raw/*.csv
 
+# ─────────────────────────────────────────────────────────────
 merge:eurostat:
   stage: merge
-  tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: collect:eurostat
       artifacts: true
-  script: |
-    set -euo pipefail
-    LOG="data/logs/merge_eurostat_$(date -u +%Y%m%dT%H%M%SZ).log"
-    echo "▶ Eurostat merge" | tee -a "$LOG"
-    python src/preprocessing/eurostat_merged.py 2>&1 | tee -a "$LOG"
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$log = "data/logs/merge_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - 'Write-Output "▶ Eurostat merge" | Tee-Object -FilePath $log -Append'
+    - 'python src/preprocessing/eurostat_merged.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
     paths:
       - data/processed/euro_merged.csv
 
 merge:fred:
   stage: merge
-  tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: collect:fred
       artifacts: true
-  script: |
-    set -euo pipefail
-    LOG="data/logs/merge_fred_$(date -u +%Y%m%dT%H%M%SZ).log"
-    echo "▶ FRED merge" | tee -a "$LOG"
-    python src/preprocessing/fred_merged.py 2>&1 | tee -a "$LOG"
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$log = "data/logs/merge_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - 'Write-Output "▶ FRED merge" | Tee-Object -FilePath $log -Append'
+    - 'python src/preprocessing/fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
     paths:
       - data/processed/fred_merged.csv
 
 merge:final:
   stage: merge
-  tags: [docker]
   extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
   needs:
     - job: merge:eurostat
       artifacts: true
     - job: merge:fred
       artifacts: true
-  script: |
-    set -euo pipefail
-    LOG="data/logs/merge_final_$(date -u +%Y%m%dT%H%M%SZ).log"
-    echo "▶ Eurostat + FRED final merge" | tee -a "$LOG"
-    python src/preprocessing/euro_fred_merged.py 2>&1 | tee -a "$LOG"
+  script:
+    - '$ErrorActionPreference = "Stop"'
+    - '$log = "data/logs/merge_final_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
+    - 'Write-Output "▶ Eurostat + FRED final merge" | Tee-Object -FilePath $log -Append'
+    - 'python src/preprocessing/euro_fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
   artifacts:
     paths:
       - data/processed/euro_fred_final.csv
