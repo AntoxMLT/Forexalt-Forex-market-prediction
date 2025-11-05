@@ -47,20 +47,20 @@ audit_quality:
     - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Checking vulnerable dependencies (Safety v3: scan)" | Tee-Object -FilePath $log -Append'
     - 'pip install safety'
-    - 'safety scan --output text | Tee-Object -FilePath $log -Append'
+    - 'safety scan --output screen | Tee-Object -FilePath $log -Append'
     - '$exitSafety = $LASTEXITCODE'
     - 'safety scan --output json > $json'
     - 'if ($exitSafety -ne 0) {'
     - '  Write-Output "⚠️ Safety reported vulnerabilities (exit=$exitSafety) — not failing pipeline" | Tee-Object -FilePath $log -Append'
     - '  $global:LASTEXITCODE = 0'
     - '}'
-
   artifacts:
     when: always
     paths:
       - data/logs/audit_*.log
       - data/logs/audit_safety_*.json
     expire_in: 30 days
+
 
 
 # ─────────────────────────────────────────────────────────────
