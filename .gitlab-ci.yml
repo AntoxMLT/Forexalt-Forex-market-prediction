@@ -38,16 +38,17 @@ audit_quality:
     - '$log  = "data/logs/audit_{0}.log" -f $ts'
     - '$json = "data/logs/audit_pip_audit_{0}.json" -f $ts'
     - 'Write-Output "🔍 Starting quality audit (Poetry)..." | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Installing tools: flake8, bandit, poetry, pip-audit" | Tee-Object -FilePath $log -Append'
-    - 'pip install flake8 bandit poetry pip-audit | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Installing tools: flake8, bandit, poetry, poetry-plugin-export, pip-audit" | Tee-Object -FilePath $log -Append'
+    - 'pip install flake8 bandit "poetry==2.2.1" "poetry-plugin-export>=1.8.0" pip-audit | Tee-Object -FilePath $log -Append'
     - 'poetry --version | Tee-Object -FilePath $log -Append'
+    - 'poetry self show plugins | Tee-Object -FilePath $log -Append'
     - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Performing security audit (bandit)" | Tee-Object -FilePath $log -Append'
     - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Ensuring poetry.lock exists" | Tee-Object -FilePath $log -Append'
     - 'if (!(Test-Path "poetry.lock")) { Write-Output "poetry.lock not found → running poetry lock"; poetry lock --no-interaction | Tee-Object -FilePath $log -Append }'
     - 'Write-Output "▶ Exporting Poetry dependencies (main) to req.lock" | Tee-Object -FilePath $log -Append'
-    - 'poetry export -f requirements.txt --output req.lock --without-hashes | Tee-Object -FilePath $log -Append'
+    - 'poetry export -f requirements.txt -o req.lock --without-hashes | Tee-Object -FilePath $log -Append'
     - 'Write-Output "▶ Auditing dependencies with pip-audit (main)" | Tee-Object -FilePath $log -Append'
     - 'pip-audit -r req.lock | Tee-Object -FilePath $log -Append'
     - '$exitAudit = $LASTEXITCODE'
@@ -89,8 +90,9 @@ collect:eurostat:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat ingest" | Tee-Object -FilePath $log -Append'
-    - 'python src/data_ingestion/eurostat_pipeline.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat ingest" | Out-File -FilePath $log -Append'
+    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/data_ingestion/eurostat_pipeline.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
+    - 'if ($code -ne 0) { exit $code }'
   artifacts:
     paths:
       - data/raw/*.tsv
@@ -107,8 +109,9 @@ collect:fred:
     - '$log = "data/logs/collect_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
     - '$start = if ($env:FRED_START_DATE) { $env:FRED_START_DATE } else { "2015-01-01" }'
     - '$out   = if ($env:FRED_OUT_DIR)     { $env:FRED_OUT_DIR }     else { "data/raw" }'
-    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Tee-Object -FilePath $log -Append'
-    - 'python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Out-File -FilePath $log -Append'
+    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
+    - 'if ($code -ne 0) { exit $code }'
   artifacts:
     paths:
       - data/raw/*.csv
@@ -127,8 +130,9 @@ merge:eurostat:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/eurostat_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat merge" | Out-File -FilePath $log -Append'
+    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/eurostat_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
+    - 'if ($code -ne 0) { exit $code }'
   artifacts:
     paths:
       - data/processed/euro_merged.csv
@@ -146,8 +150,9 @@ merge:fred:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ FRED merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ FRED merge" | Out-File -FilePath $log -Append'
+    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/fred_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
+    - 'if ($code -ne 0) { exit $code }'
   artifacts:
     paths:
       - data/processed/fred_merged.csv
@@ -167,8 +172,9 @@ merge:final:
   script:
     - '$ErrorActionPreference = "Stop"'
     - '$log = "data/logs/merge_final_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat + FRED final merge" | Tee-Object -FilePath $log -Append'
-    - 'python src/preprocessing/euro_fred_merged.py *>&1 | Tee-Object -FilePath $log -Append'
+    - 'Write-Output "▶ Eurostat + FRED final merge" | Out-File -FilePath $log -Append'
+    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/euro_fred_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
+    - 'if ($code -ne 0) { exit $code }'
   artifacts:
     paths:
       - data/processed/euro_fred_final.csv
