@@ -246,8 +246,8 @@ def render_home(df: pd.DataFrame):
         c2.metric("Date start", f"{df['date'].min().date()}")
         c3.metric("Date end", f"{df['date'].max().date()}")
 
-        with st.expander("Data preview (first 10 rows)"):
-            st.dataframe(df.head(10),width="stretch")
+        with st.expander("Data preview last 3 months"):
+            st.dataframe(df.tail(90),width="stretch")
 
     st.divider()
     st.subheader("Manual Database Update")
