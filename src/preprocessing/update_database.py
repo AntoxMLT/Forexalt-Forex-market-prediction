@@ -23,11 +23,11 @@ DATA_RAW = BASE_DIR / "data" / "raw"
 DATA_PROCESSED = BASE_DIR / "data" / "processed"
 
 PIPELINE_STEPS = [
-    ["python", "src/data_ingestion/fred_pipeline.py"],
-    ["python", "src/data_ingestion/eurostat_pipeline.py"],
-    ["python", "src/preprocessing/fred_merged.py"],
-    ["python", "src/preprocessing/eurostat_merged.py"],
-    ["python", "src/preprocessing/euro_fred_merged.py"],
+    [sys.executable, "src/data_ingestion/fred_pipeline.py"],
+    [sys.executable, "src/data_ingestion/eurostat_pipeline.py"],
+    [sys.executable, "src/preprocessing/fred_merged.py"],
+    [sys.executable, "src/preprocessing/eurostat_merged.py"],
+    [sys.executable, "src/preprocessing/euro_fred_merged.py"],
 ]
 
 # ============================================================
