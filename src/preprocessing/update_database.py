@@ -1,13 +1,12 @@
 # ============================================================
 # Update the full macroeconomic database (FRED + Eurostat)
 # and rebuild the merged datasets + final model dataset
-# for the ForeXalt project.
+# for the ForeXalt project.  (silent version)
 # ============================================================
 
 import subprocess
-import logging
-import sys
 from pathlib import Path
+import sys
 import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -15,7 +14,6 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
 from src.preprocessing.data_preprocessing import build_data
-
 
 # ============================================================
 # CONFIGURATION
@@ -32,59 +30,41 @@ PIPELINE_STEPS = [
     ["python", "src/preprocessing/euro_fred_merged.py"],
 ]
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
-)
-
+# ============================================================
+# STEP EXECUTION (silent)
+# ============================================================
+def run_step(command: list[str]):
+    """Run one pipeline step with no console output."""
+    subprocess.run(
+        command,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 # ============================================================
-# STEP EXECUTION
-# ============================================================
-def run_step(command: list[str], step_name: str):
-    """Run one pipeline step and log progress."""
-    logging.info(f"▶ Running step: {step_name}")
-    try:
-        subprocess.run(command, check=True)
-        logging.info(f"Step '{step_name}' completed successfully.")
-    except subprocess.CalledProcessError as e:
-        logging.error(f"Step '{step_name}' failed: {e}")
-        raise
-
-
-# ============================================================
-# MAIN UPDATE LOGIC
+# MAIN UPDATE LOGIC (silent)
 # ============================================================
 def update_database() -> pd.DataFrame:
     """
     Full database update: fetch, merge, and rebuild final model dataset.
-    Returns the final model DataFrame.
+    Returns the final model DataFrame.  (silent)
     """
-    logging.info("===============================================")
-    logging.info("Starting full database update (ForeXalt)")
-    logging.info("===============================================")
-
-    # Run each ingestion + merge step
+    
     for cmd in PIPELINE_STEPS:
-        step_name = Path(cmd[-1]).stem
-        run_step(cmd, step_name)
+        run_step(cmd)
 
-    # Check final merged file
+    
     merged_path = DATA_PROCESSED / "euro_fred_final.csv"
     if not merged_path.exists():
-        logging.error("Final merged file not found — aborting.")
         return pd.DataFrame()
 
-    logging.info(f"Loading merged dataset: {merged_path}")
+    
     df_merged = pd.read_csv(merged_path, parse_dates=["date"])
-    logging.info(f"Merge complete: {len(df_merged):,} rows")
 
     # ========================================================
-    # STEP 2 — Build the final model dataset
+    # STEP 2 — Build the final model dataset (silent)
     # ========================================================
-    logging.info("Building data_for_model.csv...")
-
     MASTER_VARIABLE_NAME = "EURUSD"
 
     FILE_MAPPING = {
@@ -117,23 +97,14 @@ def update_database() -> pd.DataFrame:
         file_mapping=FILE_MAPPING,
         processed_col_mapping=PROCESSED_COL_MAPPING,
         variables_voulues=VARIABLES_VOULUES,
-        verbose=True,
+        verbose=False,  
     )
-
-    logging.info("Final dataset built successfully.")
-    logging.info(f"Saved: {DATA_PROCESSED / 'data_for_model.csv'}")
 
     return df_final
 
-
 # ============================================================
-# ENTRY POINT
+# ENTRY POINT (silent)
 # ============================================================
 if __name__ == "__main__":
-    df = update_database()
-    if not df.empty:
-        print("\nDatabase fully updated and data_for_model.csv created.")
-        print(df.tail())
-    else:
-        print("\nUpdate failed — see logs for details.")
-
+    # Pas de print ici non plus
+    _ = update_database()
