@@ -1,3 +1,9 @@
+# ============================================================
+# Merge and process FRED (Federal Reserve) raw CSV datasets
+# into a single wide-format daily table for the ForeXalt project.
+# Expands monthly, quarterly, and annual series to daily frequency.
+# ============================================================
+
 from __future__ import annotations
 import argparse
 import logging
@@ -20,13 +26,30 @@ FILES: List[str] = ["fred_UNRATE.csv","fred_USSLIND.csv","fred_VIXCLS.csv","fred
 
 
 def col_name_from(filename: str) -> str:
-    """Return series column name derived from a 'fred_*.csv' filename."""
+    """Return the cleaned column name derived from a FRED filename.
+
+    Args:
+        filename (str): CSV filename (e.g. 'fred_UNRATE.csv').
+
+    Returns:
+        str: Series name (e.g. 'UNRATE').
+    """
     stem = Path(filename).stem
     return stem.split("fred_", 1)[1] if "fred_" in stem else stem
 
 
 def read_series(csv_name: str) -> pd.DataFrame:
-    """Read a FRED CSV and return a daily series with a specific column name."""
+    """Read and normalize a FRED CSV file into a daily time series.
+
+    Handles different time granularities (daily, weekly, monthly, annual)
+    and expands non-daily series to daily frequency by replication.
+
+    Args:
+        csv_name (str): Filename of the FRED CSV to read.
+
+    Returns:
+        pd.DataFrame: DataFrame with columns ['date', <series_name>].
+    """
     path = RAW_DIR / csv_name
     if not path.exists():
         logging.warning("Missing file (skipped): %s", csv_name)
@@ -124,7 +147,14 @@ def read_series(csv_name: str) -> pd.DataFrame:
     return series
 
 def merge_wide(files: List[str]) -> pd.DataFrame:
-    """Merge multiple series side-by-side using an outer join on 'date'."""
+    """Merge multiple FRED series side-by-side using an outer join on 'date'.
+
+    Args:
+        files (List[str]): List of FRED CSV filenames.
+
+    Returns:
+        pd.DataFrame: Wide-format DataFrame (one column per series).
+    """
     frames = [read_series(name) for name in files]
     frames = [f for f in frames if not f.empty]
     if not frames:
@@ -146,6 +176,7 @@ def save() -> None:
     logging.info("Wrote: %s", OUT_PATH)
 
 def _parse_args() -> argparse.Namespace:
+    """Parse CLI arguments and environment variable overrides."""
     p = argparse.ArgumentParser(description="FRED merge (schedule-friendly).")
     p.add_argument("--raw-dir", default=os.getenv("FRED_MERGE_RAW_DIR", ""), help="Override RAW_DIR")
     p.add_argument("--out", default=os.getenv("FRED_MERGE_OUT", ""), help="Override OUT_PATH")
@@ -154,6 +185,7 @@ def _parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 def _apply_overrides() -> None:
+    """Apply CLI or environment overrides to paths and file list."""
     global RAW_DIR, OUT_PATH, FILES
     args = _parse_args()
 

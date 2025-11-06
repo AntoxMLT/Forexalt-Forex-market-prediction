@@ -1,3 +1,9 @@
+# ============================================================
+# Merge and process Eurostat raw TSV datasets into a single
+# wide-format CSV for the ForeXalt project.
+# Handles geo filtering, date normalization, and value cleaning.
+# ============================================================
+
 from __future__ import annotations
 import argparse
 import logging
@@ -24,7 +30,14 @@ FILES: List[str] = ["prc_hicp_manr.tsv",
 PREFERRED_GEOS: List[str] = ["EU27_2020"]
 
 def col_name_from(path: str) -> str:
-    """Extract base name from file path."""
+    """Extract the base column name from a TSV file path.
+
+    Args:
+        path (str): File path or name (e.g. 'prc_hicp_manr.tsv').
+
+    Returns:
+        str: Base name used as column identifier.
+    """
     fname = path.replace("\\", "/").split("/")[-1]
     if "." in fname:
         base, ext = fname.rsplit(".", 1)
@@ -33,7 +46,14 @@ def col_name_from(path: str) -> str:
     return fname.split(".")[-1]
 
 def _parse_date_label(lbl: str) -> Optional[str]:
-    """Normalize Eurostat date headers."""
+    """Normalize Eurostat-style date labels to ISO format.
+
+    Args:
+        lbl (str): Raw Eurostat date label (e.g. '2020M05', '2021Q2').
+
+    Returns:
+        Optional[str]: Normalized date string (YYYY or YYYY-MM), or None if invalid.
+    """
     s = lbl.strip()
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
         return s
@@ -51,7 +71,14 @@ def _parse_date_label(lbl: str) -> Optional[str]:
 
 
 def _clean_value(v: str) -> Optional[float]:
-    """Convert Eurostat values to floats."""
+    """Convert Eurostat textual values to floats.
+
+    Args:
+        v (str): Raw Eurostat cell value (e.g. '1.23', ':', '3,45 p').
+
+    Returns:
+        Optional[float]: Numeric value, or None if missing or invalid.
+    """
     if v is None:
         return None
     s = str(v).strip()
@@ -74,12 +101,19 @@ def _pick_geo_row(df: pd.DataFrame) -> pd.Series:
     return (fallback if not fallback.empty else df).iloc[0]
 
 def read_series_tsv(tsv_name: str) -> pd.DataFrame:
-    """
-    Lecture robuste d’un TSV Eurostat (une série par fichier) et retour d’une série quotidienne:
-    - identifie les colonnes de temps (YYYY, YYYYQx, YYYYMmm, YYYY-mm, YYYY-mm-dd)
-    - choisit la meilleure ligne pour la géo (EU27_2020, EA20, ..., FR)
-    - nettoie les valeurs (ignore ":"), garde les numériques
-    - étend mensuel -> tous les jours du mois ; annuel -> tous les jours de l’année
+    """Read and transform a Eurostat TSV file into a daily time series.
+
+    The function:
+      - detects date columns (YYYY, YYYYQx, YYYYMmm, etc.),
+      - selects the preferred geography (EU27_2020 by default),
+      - cleans values (ignores ':' placeholders),
+      - expands annual and monthly values to daily frequency.
+
+    Args:
+        tsv_name (str): TSV filename inside the data/raw directory.
+
+    Returns:
+        pd.DataFrame: DataFrame with columns ['date', <series_name>].
     """
     path = RAW_DIR / tsv_name
     col_value = col_name_from(tsv_name)
@@ -177,7 +211,14 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
 
 
 def merge_wide(files: List[str]) -> pd.DataFrame:
-    """Outer-join all TSVs on date."""
+    """Merge all Eurostat series into a single wide-format DataFrame.
+
+    Args:
+        files (List[str]): List of TSV filenames to merge.
+
+    Returns:
+        pd.DataFrame: Merged wide-format DataFrame indexed by date.
+    """
     frames = [read_series_tsv(name) for name in files]
     frames = [f for f in frames if not f.empty]
     if not frames:
@@ -198,6 +239,7 @@ def save() -> None:
     logging.info("Wrote CSV: %s", OUT_PATH)
 
 def _parse_args() -> argparse.Namespace:
+    """Parse CLI arguments for Eurostat merge script."""
     parser = argparse.ArgumentParser(description="Eurostat merge pipeline (for CI schedules).")
     parser.add_argument("--raw-dir", default=os.getenv("EUROSTAT_RAW_DIR", ""), help="Override RAW_DIR path")
     parser.add_argument("--out", default=os.getenv("EUROSTAT_OUT", ""), help="Override OUT_PATH path")
@@ -205,6 +247,7 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 def _apply_env_overrides() -> None:
+    """Apply environment variable and CLI overrides for Eurostat paths."""
     global RAW_DIR, OUT_PATH, FILES
     args = _parse_args()
 

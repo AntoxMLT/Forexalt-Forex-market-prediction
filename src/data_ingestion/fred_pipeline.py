@@ -1,3 +1,9 @@
+# ============================================================
+# Download and update macroeconomic datasets from the FRED API
+# and store them incrementally in the raw data folder
+# for the ForeXalt project.
+# ============================================================
+
 from __future__ import annotations
 import argparse
 import csv
@@ -10,7 +16,7 @@ from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, List
 import pandas as pd
 import requests
 
-# -------------------- Config par défaut --------------------
+# -------------------- Default Configuration --------------------
 DEFAULT_FRED_API_KEY: str = "c81fda5ad6e456e7f9a0de1cef1f4bd0"
 
 PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]

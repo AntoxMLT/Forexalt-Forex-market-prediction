@@ -1,3 +1,10 @@
+# ============================================================
+# Build and train the macroeconomic forecasting model
+# using monthly aggregated data for the ForeXalt project.
+# The pipeline includes data aggregation, stationarity testing,
+# model training (Linear Regression), evaluation, and export.
+# ============================================================
+
 import pandas as pd
 import numpy as np
 import pickle
@@ -9,62 +16,59 @@ from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from pathlib import Path
 
-# --- FONCTION 1 : PRÉPARATION DES DONNÉES DE BASE ---
-
-# --- FONCTION 1 : PRÉPARATION DES DONNÉES DE BASE (CORRIGÉE) ---
+# ============================================================
+# 1. DATA PREPARATION
+# ============================================================
 
 def prepare_monthly_data(df_raw: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate raw daily data into a monthly DataFrame with lagged features.
+
+    Args:
+        df_raw (pd.DataFrame): Raw daily data containing columns such as
+            'EURUSD', 'US_CPI', 'EU_CPI', 'US_TY10', 'EU_TY10',
+            'US_u', and 'fed_ir'.
+
+    Returns:
+        pd.DataFrame: Monthly aggregated dataset with lagged macroeconomic features.
     """
-    Agrège les données quotidiennes brutes en un DataFrame mensuel 
-    transformé et laggué.
-    """
-    print("1. Préparation des données mensuelles...")
+    print("1. Preparing monthly data...")
     
-    # --- CORRECTION ---
-    # S'assurer que 'date' est l'index ET un DatetimeIndex
-    
-    # 1. Vérifier si 'date' est une colonne
+    # Ensure 'date' is a proper DatetimeIndex
     if 'date' in df_raw.columns:
         print("   -> Colonne 'date' trouvée. Conversion en DatetimeIndex.")
         # 2. Convertir la colonne 'date' en datetime
         df_raw['date'] = pd.to_datetime(df_raw['date'])
         # 3. La définir comme index
         df_raw = df_raw.set_index('date')
-    
-    # 4. Si l'index n'est toujours pas un DatetimeIndex (cas où 'date' était déjà l'index mais de type objet)
     elif not isinstance(df_raw.index, pd.DatetimeIndex):
         print("   -> Index n'est pas un DatetimeIndex. Tentative de conversion...")
         df_raw.index = pd.to_datetime(df_raw.index)
     
-    # --- FIN DE LA CORRECTION ---
 
-    # --- A. Cible (Y) ---
-    # Correction du FutureWarning: 'M' est remplacé par 'ME' (Month End)
+    # --- Target variable (EUR/USD return) ---
     eurusd_monthly = df_raw['EURUSD'].resample('ME').last()
-
-    # 2. Calculer le rendement en pourcentage
     y_target = eurusd_monthly.pct_change(1).rename('r_t')
 
 
-    # --- B. Features (X) : Transformées et Agrégées ---
-
-    # 1. SPREAD D'INFLATION
+    # --- Macroeconomic features ---
+    # Inflation spread
     us_cpi_monthly = df_raw['US_CPI'].resample('ME').last()
     eu_cpi_monthly = df_raw['EU_CPI'].resample('ME').last()
     us_inflation_yoy = (us_cpi_monthly.pct_change(12) * 100).rename('US_Inflation_YoY')
     inflation_spread = (us_inflation_yoy - eu_cpi_monthly).rename('Inflation_Spread_YoY')
 
-    # 2. SPREAD DE RENDEMENT
+
+    # Yield spread
     us_ty10_monthly = df_raw['US_TY10'].resample('ME').mean()
     eu_ty10_monthly = df_raw['EU_TY10'].resample('ME').mean()
     yield_spread = (us_ty10_monthly - eu_ty10_monthly).rename('Yield_Spread_10Y')
 
-    # 3. AUTRES INDICATEURS MACRO
+    # Labor and policy indicators
     us_unemployment = df_raw['US_u'].resample('ME').last().rename('US_Unemployment')
     fed_rate = df_raw['fed_ir'].resample('ME').last().rename('Fed_Rate')
 
 
-    # --- C. Assembler le DataFrame final (avec LAG) ---
+    # --- Assemble final dataset with 1-period lags ---
     df_monthly = pd.concat([
         y_target, 
         inflation_spread.shift(1), 
@@ -79,29 +83,40 @@ def prepare_monthly_data(df_raw: pd.DataFrame) -> pd.DataFrame:
     return df_monthly
 
 
-# --- FONCTION 2 : PIPELINE DE MODÉLISATION COMPLET ---
+# ============================================================
+# 2. MODELING PIPELINE
+# ============================================================
 
 def build_model_pipeline(df_raw: pd.DataFrame, model_filename: str = 'linear_model.pkl', p_value_threshold: float = 0.05):
-    """
-    Exécute le pipeline complet :
-    1. Prépare les données mensuelles
-    2. Teste la stationnarité (ADF) des features
-    3. Stationnarise conditionnellement
-    4. Sépare Train/Test
-    5. Entraîne le Pipeline (Scaler + Régression)
-    6. Évalue le R²
-    7. Sauvegarde le modèle en .pkl
+    """Execute the full modeling pipeline.
+
+    Steps:
+        1. Prepare monthly data.
+        2. Test stationarity using the ADF test.
+        3. Apply differencing where needed.
+        4. Split into train/test sets.
+        5. Train Linear Regression model with scaling.
+        6. Evaluate R² score.
+        7. Save the trained pipeline as a .pkl file.
+
+    Args:
+        df_raw (pd.DataFrame): Input DataFrame with daily macroeconomic data.
+        model_filename (str, optional): Output filename for the trained model. Defaults to 'linear_model.pkl'.
+        p_value_threshold (float, optional): ADF significance threshold. Defaults to 0.05.
+
+    Returns:
+        Pipeline: Trained scikit-learn Pipeline (StandardScaler + LinearRegression).
     """
     
-    # 1. Préparer les données
+    # Step 1: Prepare monthly dataset
     df_model_base = prepare_monthly_data(df_raw)
     
     target = 'r_t'
     features_base = df_model_base.drop(columns=target)
     y = df_model_base[target]
 
-    # 2. Test ADF et stationnarisation conditionnelle (TA DEMANDE CLÉ)
-    print("\n2. Exécution du test ADF sur les features...")
+    # Step 2: Stationarity testing and differencing
+    print("\n2. Running ADF test on features...")
     df_features_stat = pd.DataFrame(index=features_base.index)
     
     for col in features_base.columns:
@@ -110,23 +125,22 @@ def build_model_pipeline(df_raw: pd.DataFrame, model_filename: str = 'linear_mod
         
         if p_value > p_value_threshold:
             # NON-STATIONNAIRE -> On différencie
-            print(f"   -> '{col}' (p={p_value:.3f}) est non-stationnaire. Application de .diff(1).")
+            print(f"   -> '{col}' (p={p_value:.3f}) is non-stationary. Applying .diff(1).")
             df_features_stat[col + '_change'] = features_base[col].diff(1)
         else:
             # STATIONNAIRE -> On garde l'original
-            print(f"   -> '{col}' (p={p_value:.3f}) est stationnaire. Utilisation de l'original.")
+            print(f"   -> '{col}' (p={p_value:.3f}) is stationary. Keeping original.")
             df_features_stat[col] = features_base[col]
             
-    # 3. Créer le DataFrame final de modélisation
+    # Step 3: Build final modeling DataFrame
     df_model_final = pd.concat([y, df_features_stat], axis=1).dropna()
-    
-    # Mettre à jour y et X après les .diff()
     y_final = df_model_final[target]
     X_final = df_model_final.drop(columns=target)
-    features_final = X_final.columns.tolist() # Noms des features stationnaires
-    print(f"   -> Features finales pour le modèle : {features_final}")
+    features_final = X_final.columns.tolist()
 
-    # 4. Découpage temporel (80/20)
+    print(f"   -> Final model features : {features_final}")
+
+    # Step 4: Temporal train/test split (80/20)
     split_point = int(len(df_model_final) * 0.8)
     
     X_train = X_final.iloc[:split_point]
@@ -134,9 +148,9 @@ def build_model_pipeline(df_raw: pd.DataFrame, model_filename: str = 'linear_mod
     X_test = X_final.iloc[split_point:]
     y_test = y_final.iloc[split_point:]
     
-    print(f"\n3. Découpage Train/Test : {len(X_train)} Train, {len(X_test)} Test")
+    print(f"\n3. Train/Test split : {len(X_train)} Train, {len(X_test)} Test")
 
-    # 5. Créer le Pipeline (StandardScaler + Régression)
+    # Step 5: Create modeling pipeline (scaler + regression)
     preprocessor = ColumnTransformer(
         transformers=[
             ('num', StandardScaler(), features_final)
@@ -149,52 +163,46 @@ def build_model_pipeline(df_raw: pd.DataFrame, model_filename: str = 'linear_mod
         ('regressor', LinearRegression())
     ])
 
-    # 6. Entraîner le Pipeline
-    print("4. Entraînement du modèle...")
+    # Step 6: Train model
+    print("4. Training model...")
     model_pipeline.fit(X_train, y_train)
 
-    # 7. Évaluer sur le Test Set
+    # Step 7: Evaluate performance
     predictions = model_pipeline.predict(X_test)
     r2 = r2_score(y_test, predictions)
-    print(f"\n--- 5. ÉVALUATION (Out-of-Sample) ---")
+    print(f"\n--- 5. MODEL EVALUATION (Out-of-Sample) ---")
     print(f"Score R² : {r2:.4f}")
 
-    # 8. Analyser les coefficients
     final_model = model_pipeline.named_steps['regressor']
-    print("\nCoefficients standardisés (comparables) :")
+    print("\nStandardized coefficients (comparables) :")
     print(pd.Series(final_model.coef_, index=features_final))
 
-# --- 9. SAUVEGARDE DU MODÈLE  ---
-    
-    # Trouver le répertoire où se trouve ce script .py
+    # Step 8: Save model to file
     SCRIPT_DIR = Path(__file__).parent
-    # Créer le chemin complet de sauvegarde
     SAVE_PATH = SCRIPT_DIR / model_filename
     
-    print(f"\n6. Sauvegarde du pipeline dans '{SAVE_PATH}'...")
+    print(f"\n6. Saving trained pipeline to '{SAVE_PATH}'...")
     
     with open(SAVE_PATH, 'wb') as file:
         pickle.dump(model_pipeline, file)
     
-    print("Pipeline de modélisation terminé avec succès.")
+    print("Model pipeline completed successfully.")
     return model_pipeline
     
-    print("Pipeline de modélisation terminé avec succès.")
+    print("Model pipeline completed successfully.")
     return model_pipeline
 
-# --- EXÉCUTION DU SCRIPT ---
+# ============================================================
+# 3. SCRIPT EXECUTION
+# ============================================================
 
 if __name__ == "__main__":
-    
-    # 1. Charger tes données brutes (supposées être dans df_final)
-    # RAPPEL : Tu dois avoir corrigé EU_TY10 pour que ce soit quotidien
-    print("Chargement des données brutes (simulation)...")
+    """Standalone execution: trains the model with example or user data."""
+    print("Loading raw data (simulation)...")
     try:
-        # Tente de charger un fichier d'exemple, sinon crée un faux
         df_final = pd.read_csv(r"C:\Users\RiL\Desktop\Prog\forexalt\data\processed\data_for_model.csv")
     except FileNotFoundError:
-        print("Fichier de données non trouvé. Création d'un DataFrame de test.")
-        # Simuler les données brutes
+        print("Data file not found. Creating synthetic dataset for testing...")
         dates = pd.date_range('2014-01-01', '2025-10-31', freq='B') # Jours ouvrés
         n = len(dates)
         df_final = pd.DataFrame(
@@ -208,12 +216,12 @@ if __name__ == "__main__":
                 'EU_TY10': (np.cos(np.linspace(0, 10, n)) * 1.0 + 1.5) + np.random.rand(n) * 0.1,
             }, index=dates
         )
-        # Simuler les données mensuelles ffill
+        # Simulate monthly interpolation
         df_final['fed_ir'] = df_final['fed_ir'].resample('M').ffill().ffill()
         df_final['US_CPI'] = df_final['US_CPI'].resample('M').ffill().ffill()
         df_final['US_u'] = df_final['US_u'].resample('M').ffill().ffill()
         df_final['EU_CPI'] = df_final['EU_CPI'].resample('M').ffill().ffill()
         df_final.index.name = 'date'
 
-    # 2. Exécuter le pipeline complet
+    # Execute pipeline
     build_model_pipeline(df_final, model_filename='linear_model.pkl')

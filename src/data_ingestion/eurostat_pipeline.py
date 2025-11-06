@@ -1,3 +1,9 @@
+# ============================================================
+# Download and update macroeconomic datasets from EUROSTAT API
+# for the ForeXalt project. Handles data extraction, decompression,
+# and storage in the raw database folder (/data/raw).
+# ============================================================
+
 from __future__ import annotations
 import argparse
 import gzip
