@@ -17,15 +17,6 @@ Offering a data-driven framework for managing currency risk based on the model's
 1. Install **Docker Desktop**: From [www.docker.com](https://www.docker.com/products/docker-desktop/)
    Start Docker Desktop.
 
-If you are on Windows, install and link **WSL (Ubuntu)**:
-
-```Type
-wsl --install -d Ubuntu
-```
-
-Then open **Docker Desktop → Settings → Resources → WSL Integration**
-✅ Enable **Ubuntu**, then click **Apply & Restart**.
-
 2. Clone the Git repository to your local machine and move there:
 
 ```bash
@@ -33,13 +24,9 @@ git clone https://gitlab-mi.univ-reims.fr/nguy0127/forexalt.git
 cd forexalt
 ```
 
-Switch to Ubuntu
-```
-wsl 
-```
 Launch our app
 ```
-sudo docker compose up
+docker compose up
 ```
 
 > This command builds the image, installs dependencies via **Poetry**,
@@ -48,7 +35,7 @@ sudo docker compose up
 To stop the app:
 
 ```bash
-sudo docker compose down
+docker compose down
 ```
 
 
