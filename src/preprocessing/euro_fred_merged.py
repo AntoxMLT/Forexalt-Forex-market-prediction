@@ -44,7 +44,7 @@ def merge_final(euro_path: Path, fred_path: Path, out_path: Path) -> None:
     logging.info("✅ Écrit : %s", out_path)
 
 def _parse_args() -> argparse.Namespace:
-        """Parse CLI arguments and environment variable overrides.
+    """Parse CLI arguments and environment variable overrides.
 
     Returns:
         argparse.Namespace: Parsed arguments containing optional file paths.
@@ -57,7 +57,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _apply_overrides() -> tuple[Path, Path, Path]:
-        """Apply CLI or environment variable overrides for file paths.
+    """Apply CLI or environment variable overrides for file paths.
 
     Returns:
         tuple[Path, Path, Path]: Resolved paths for Eurostat, FRED, and output datasets.
