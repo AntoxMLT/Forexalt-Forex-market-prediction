@@ -1,23 +1,30 @@
 from __future__ import annotations
-from pathlib import Path
-import numpy as np
-import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
+
 import pickle
 import subprocess
 import sys
+from datetime import timedelta
+from pathlib import Path
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+from src.models.linear_model import prepare_monthly_data
 
 # -----------------------------------------------------------------------------
 # App config
 # -----------------------------------------------------------------------------
-st.set_page_config(page_title="ForeXalt", page_icon="💹", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="ForeXalt", page_icon="💹", layout="wide", initial_sidebar_state="expanded"
+)
 
-PRIMARY = "#2A8C55"         
-BG = "#FFFFFF"            
-TEXT = "#1A1A1A"           
+PRIMARY = "#2A8C55"
+BG = "#FFFFFF"
+TEXT = "#1A1A1A"
 
-st.markdown("""
+st.markdown(
+    """
 <style>
 section[data-testid="stSidebar"] > div{
   background:#2A8C55 !important;
@@ -51,39 +58,41 @@ section[data-testid="stSidebar"] .fx-pill.active > div > button{
   color:#2A8C55 !important;
   border:2px solid #2A8C55 !important;
 }
-            
+
 section[data-testid="stSidebar"] hr{
-  border-color:rgba(255,255,255,.25) !important;       
+  border-color:rgba(255,255,255,.25) !important;
 }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 
 # -----------------------------------------------------------------------------
 # Data loading — cached with file mtime as cache key so it refreshes when CSV updates
 # -----------------------------------------------------------------------------
-from typing import Optional
-
 
 DATA_CANDIDATES = [
     Path(__file__).resolve().parents[2] / "data" / "processed" / "data_for_model.csv",
-
 ]
 
-def _pick_data_path() -> Optional[Path]:
+
+def _pick_data_path() -> Path | None:
     for p in DATA_CANDIDATES:
         if p.exists():
             return p
     return None
 
-def _data_mtime_key(p: Optional[Path]) -> float:
+
+def _data_mtime_key(p: Path | None) -> float:
     try:
         return p.stat().st_mtime if p else -1.0
     except FileNotFoundError:
         return -1.0
 
+
 @st.cache_data(show_spinner=False)
-def load_model_data(path: Optional[Path], mtime_key: float) -> pd.DataFrame:
+def load_model_data(path: Path | None, mtime_key: float) -> pd.DataFrame:
     """Load and prepare model data. Cache invalidates when file mtime changes."""
     df = pd.read_csv(path)
     if "date" not in df.columns:
@@ -98,11 +107,15 @@ def load_model_data(path: Optional[Path], mtime_key: float) -> pd.DataFrame:
 PAGES = ("Home", "Rates", "Prediction")
 ICONS = {"Home": "🏠", "Rates": "📊", "Prediction": "📈"}
 
+
 def _set_route(name: str):
     st.session_state["route"] = name
 
+
 def sidebar_router() -> str:
-    st.sidebar.image(str(Path(__file__).resolve().parents[0] / "assets" / "logo.png"), width="stretch")  # Streamlit récent
+    st.sidebar.image(
+        str(Path(__file__).resolve().parents[0] / "assets" / "logo.png"), width="stretch"
+    )  # Streamlit récent
     st.sidebar.caption("Forex analytics")
 
     if "route" not in st.session_state:
@@ -130,24 +143,27 @@ def sidebar_router() -> str:
           }
         </style>
         """,
-        unsafe_allow_html=True
+        unsafe_allow_html=True,
     )
 
     for name in PAGES:
         active = " active" if name == current else ""
         with st.sidebar.container():
             st.sidebar.markdown(f'<div class="fx-pill{active}">', unsafe_allow_html=True)
-            st.sidebar.button(f"{ICONS[name]}  {name}",
-                              key=f"nav_{name}",
-                              width="stretch",
-                              on_click=_set_route,
-                              args=(name,))
+            st.sidebar.button(
+                f"{ICONS[name]}  {name}",
+                key=f"nav_{name}",
+                width="stretch",
+                on_click=_set_route,
+                args=(name,),
+            )
             st.sidebar.markdown("</div>", unsafe_allow_html=True)
 
     st.sidebar.divider()
     st.sidebar.caption("© ForeXalt — educational use only")
-    
+
     return st.session_state["route"]
+
 
 # -----------------------------------------------------------------------------
 # Disclaimer modal — reject => stop
@@ -157,6 +173,7 @@ This application is strictly for **educational** and **research** purposes.
 It **does not** constitute financial advice. Do **not** use it to make investment decisions.
 Past performance is not indicative of future results.
 """
+
 
 def show_disclaimer_once():
     if st.session_state.get("accepted_disclaimer", None) is not None:
@@ -176,9 +193,9 @@ def show_disclaimer_once():
 
     try:
         try:
-            dialog = st.dialog("Disclaimer", width="large") 
+            dialog = st.dialog("Disclaimer", width="large")
         except Exception:
-            dialog = st.experimental_dialog("Disclaimer") 
+            dialog = st.experimental_dialog("Disclaimer")
 
         @dialog
         def _dlg():
@@ -197,6 +214,7 @@ def show_disclaimer_once():
     except Exception:
         _inline()
 
+
 # -----------------------------------------------------------------------------
 # Page: Home
 # -----------------------------------------------------------------------------
@@ -211,9 +229,7 @@ def run_update_database():
     with st.spinner("Updating FRED and Eurostat databases... This may take a few minutes"):
         try:
             result = subprocess.run(
-                [sys.executable, str(update_script)],
-                capture_output=True,
-                text=True
+                [sys.executable, str(update_script)], capture_output=True, text=True
             )
 
             if result.returncode == 0:
@@ -225,6 +241,7 @@ def run_update_database():
 
         except Exception as e:
             st.error(f"Unexpected error: {e}")
+
 
 def render_home(df: pd.DataFrame):
     st.markdown('<h1 class="fx-title">Welcome to ForeXalt</h1>', unsafe_allow_html=True)
@@ -247,7 +264,7 @@ def render_home(df: pd.DataFrame):
         c3.metric("Date end", f"{df['date'].max().date()}")
 
         with st.expander("Data preview last 3 months"):
-            st.dataframe(df.tail(90),width="stretch")
+            st.dataframe(df.tail(90), width="stretch")
 
     st.divider()
     st.subheader("Manual Database Update")
@@ -263,20 +280,18 @@ def render_home(df: pd.DataFrame):
     st.divider()
     st.markdown(
         """
-        **Disclaimer (Important)**  
-        This application provides **educational** and **research-oriented** forecasts.  
-        It **does not** constitute financial advice and should **not** be used as a basis for investment decisions.  
+        **Disclaimer (Important)**
+        This application provides **educational** and **research-oriented** forecasts.
+        It **does not** constitute financial advice and should **not** be used as a basis for investment decisions.
         Past performance is not indicative of future results.
         """
     )
 
+
 # -----------------------------------------------------------------------------
 # Page: Rates
 # -----------------------------------------------------------------------------
-from datetime import timedelta
-import pandas as pd
-import streamlit as st
-import plotly.graph_objects as go  
+
 
 def render_rates(df: pd.DataFrame):
     st.title("📊 Exchange Rate (EUR/USD)")
@@ -291,8 +306,12 @@ def render_rates(df: pd.DataFrame):
     default_range = st.session_state.get("rates_period", (min_d, max_d))
     d1, d2 = st.slider(
         "Select period:",
-        min_value=min_d, max_value=max_d, value=default_range,
-        step=timedelta(days=1), format="YYYY-MM-DD", key="rates_slider",
+        min_value=min_d,
+        max_value=max_d,
+        value=default_range,
+        step=timedelta(days=1),
+        format="YYYY-MM-DD",
+        key="rates_slider",
     )
     if (d1, d2) != default_range:
         st.session_state["rates_period"] = (d1, d2)
@@ -301,21 +320,22 @@ def render_rates(df: pd.DataFrame):
     subset = df.loc[mask, ["date", "EURUSD"]].dropna()
 
     from src.analysis.trend_plot import plot_exchange_rate
+
     fig = plot_exchange_rate(subset, "EURUSD", ma_window=30)
 
     ymin, ymax = float(subset["EURUSD"].min()), float(subset["EURUSD"].max())
     span = max(ymax - ymin, 1e-6)
     fig.update_layout(height=650, margin=dict(l=40, r=20, t=90, b=60))
-    fig.update_yaxes(range=[ymin - 0.02*span, ymax + 0.10*span], automargin=True)
+    fig.update_yaxes(range=[ymin - 0.02 * span, ymax + 0.10 * span], automargin=True)
     for tr in getattr(fig, "data", []):
         if getattr(tr, "type", "") == "scatter":
             tr.update(cliponaxis=False)
 
     st.markdown(
         """
-**What this shows — EUR/USD**  
-- Price of **1 euro in US dollars** over the selected period.  
-- The dotted line is the **30-day moving average**.  
+**What this shows — EUR/USD**
+- Price of **1 euro in US dollars** over the selected period.
+- The dotted line is the **30-day moving average**.
 - **Min/Max** markers are computed on the visible window.
         """
     )
@@ -326,10 +346,12 @@ def render_rates(df: pd.DataFrame):
 
     with col1:
         from src.analysis.trend_plot import plot_macro_group
+
         dfu = df.loc[mask, ["date", "US_u"]].dropna()
         fig_u = plot_macro_group(dfu, ["US_u"], "US Unemployment Rate")
         fig_u.update_layout(
-            height=H, margin=dict(l=40, r=20, t=60, b=50),
+            height=H,
+            margin=dict(l=40, r=20, t=60, b=50),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
 
@@ -337,31 +359,30 @@ def render_rates(df: pd.DataFrame):
 
     with col2:
         from src.analysis.trend_plot import plot_stationary_spread
+
         df_sp = df.loc[mask, ["date", "US_TY10", "EU_TY10"]].dropna()
         fig_sp = plot_stationary_spread(df_sp, us_col="US_TY10", eu_col="EU_TY10", ma_window=200)
         fig_sp.update_layout(
-            height=H, margin=dict(l=40, r=20, t=60, b=50),
+            height=H,
+            margin=dict(l=40, r=20, t=60, b=50),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
         )
-        
+
         st.plotly_chart(fig_sp, width="stretch")
-
-
 
 
 # -----------------------------------------------------------------------------
 # Page: Prediction
 # -----------------------------------------------------------------------------
 
-import pickle
-from pathlib import Path
-from pandas.tseries.offsets import MonthEnd
-from src.models.linear_model import prepare_monthly_data  
-MODEL_PATH = Path(__file__).resolve().parents[1]/ "models" / "linear_model.pkl"
+
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "linear_model.pkl"
+
 
 @st.cache_resource(show_spinner=False)
 def _load_pipeline():
     return pickle.loads(MODEL_PATH.read_bytes())
+
 
 def get_predict_fn():
     """Renvoie une fonction predict(df_raw)->(p_t1, r_hat) basée sur linear_model.pkl."""
@@ -369,7 +390,7 @@ def get_predict_fn():
     feat_names = pipe.named_steps["preprocessor"].transformers_[0][2]
 
     def _predict_next(df_raw: pd.DataFrame) -> tuple[float, float]:
-        base = prepare_monthly_data(df_raw) 
+        base = prepare_monthly_data(df_raw)
         X = pd.DataFrame(index=base.index)
         for col in feat_names:
             if col.endswith("_change"):
@@ -379,14 +400,12 @@ def get_predict_fn():
                 X[col] = base[col]
         X = X.dropna()
 
-        r_hat = float(pipe.predict(X.iloc[[-1]])[0])  
+        r_hat = float(pipe.predict(X.iloc[[-1]])[0])
         p_t = float(df_raw["EURUSD"].dropna().iloc[-1])
         p_t1 = p_t * (1.0 + r_hat)
         return p_t1, r_hat
 
     return _predict_next
-
-
 
 
 def render_prediction(df: pd.DataFrame):
@@ -396,7 +415,7 @@ def render_prediction(df: pd.DataFrame):
     if df.empty:
         st.warning("No data available.")
         return
-    
+
     if "EURUSD" not in df.columns:
         if "USD_EUR" in df.columns:
             df = df.copy()
@@ -407,20 +426,24 @@ def render_prediction(df: pd.DataFrame):
 
     last = df.iloc[-1]
     v_cpi = float(last["US_CPI"])
-    v_un  = float(last["US_u"])
+    v_un = float(last["US_u"])
     v_fed = float(last["fed_ir"])
 
     with st.expander("Advanced mode", expanded=False):
         c1, c2, c3 = st.columns(3)
-        infl = c1.number_input("Percent US Inflation (US_CPI)",
-                      value=v_cpi, step=0.1, format="%.2f")
-        unem = c2.number_input("Percent US Unemployment (US_u)",
-                           value=v_un, step=0.1, format="%.2f")
-        rate = c3.number_input("Percent US Policy Rate (fed_ir)",
-                           value=v_fed, step=0.1, format="%.2f")
+        infl = c1.number_input(
+            "Percent US Inflation (US_CPI)", value=v_cpi, step=0.1, format="%.2f"
+        )
+        unem = c2.number_input(
+            "Percent US Unemployment (US_u)", value=v_un, step=0.1, format="%.2f"
+        )
+        rate = c3.number_input(
+            "Percent US Policy Rate (fed_ir)", value=v_fed, step=0.1, format="%.2f"
+        )
     use_overrides = st.checkbox(
-        "Use these overrides", value=False,
-        help="Apply the values above to the last row before prediction."
+        "Use these overrides",
+        value=False,
+        help="Apply the values above to the last row before prediction.",
     )
 
     predict_fn = get_predict_fn()
@@ -430,7 +453,7 @@ def render_prediction(df: pd.DataFrame):
         if use_overrides:
             idx = df_use.index[-1]
             df_use.at[idx, "US_CPI"] = infl
-            df_use.at[idx, "US_u"]   = unem
+            df_use.at[idx, "US_u"] = unem
             df_use.at[idx, "fed_ir"] = rate
 
         p_t1, r_hat = predict_fn(df_use)
@@ -450,15 +473,16 @@ def render_prediction(df: pd.DataFrame):
         fig.add_trace(go.Scatter(x=[t1], y=[p_t1], mode="markers", name="Prediction t+1"))
         fig.update_layout(
             title="EUR/USD — Last observations & next (t+1) prediction",
-            xaxis_title="Date", yaxis_title="EUR/USD",
+            xaxis_title="Date",
+            yaxis_title="EUR/USD",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-            height=520, margin=dict(l=40, r=20, t=60, b=40),
+            height=520,
+            margin=dict(l=40, r=20, t=60, b=40),
         )
         st.plotly_chart(fig, width="stretch")
-        
+
     else:
         st.info("Click **Predict t+1** to run the model (.pkl) on the latest data.")
-
 
 
 # -----------------------------------------------------------------------------
@@ -475,8 +499,7 @@ def main():
     if route in ("Home", "Rates", "Prediction"):
         data_path = _pick_data_path()
         if not data_path:
-            st.error("No dataset found in data/processed/. "
-                     "Expected one of: data_for_model.csv")
+            st.error("No dataset found in data/processed/. " "Expected one of: data_for_model.csv")
             df = pd.DataFrame()
         else:
             with st.spinner(f"Loading data from {data_path.name}…"):
@@ -490,6 +513,7 @@ def main():
         render_prediction(df if df is not None else pd.DataFrame())
     else:
         st.error("Unknown page.")
+
 
 if __name__ == "__main__":
     main()

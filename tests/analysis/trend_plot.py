@@ -1,14 +1,14 @@
-import pytest
 import pandas as pd
 import plotly.graph_objects as go
-from src.analysis.trend_plot import (
-    plot_exchange_rate,
-    plot_volatility,
-    plot_cumulative_performance,
-    plot_macro_group,
-    plot_stationary_spread
-)
+import pytest
 
+from src.analysis.trend_plot import (
+    plot_cumulative_performance,
+    plot_exchange_rate,
+    plot_macro_group,
+    plot_stationary_spread,
+    plot_volatility,
+)
 
 df = pd.read_csv("data/processed/data_for_model.csv")
 
@@ -35,6 +35,7 @@ def test_plot_cumulative_performance():
     fig = plot_cumulative_performance(df, pair="EURUSD")
     assert isinstance(fig, go.Figure)
     assert "Cumulative" in fig.layout.title.text
+
 
 def test_plot_macro_group():
     cols = ["CPI", "GDP"]

@@ -1,9 +1,5 @@
-# ============================================================
-# Compute and analyze key performance metrics for financial
-# variables such as exchange rates or market indicators.
-# ============================================================
-
 import pandas as pd
+
 
 def calculate_drawdown(series: pd.Series) -> tuple[pd.Series, float]:
     """
@@ -23,10 +19,15 @@ def calculate_drawdown(series: pd.Series) -> tuple[pd.Series, float]:
     cummax = series.cummax()
     drawdown = (series - cummax) / cummax * 100
     max_drawdown = drawdown.min()
-    return drawdown, max_drawdown
+    return drawdown, float(max_drawdown)
 
 
-def analyze_variable(df: pd.DataFrame, col: str, window: int = 30, visible_days: int = None) -> dict[str, float | str]:
+def analyze_variable(
+    df: pd.DataFrame,
+    col: str,
+    window: int = 30,
+    visible_days: int | None = None,
+) -> dict[str, float | int | str]:
     """
     Analyze a financial variable / rate  and return summary statistics.
 
@@ -69,29 +70,30 @@ def analyze_variable(df: pd.DataFrame, col: str, window: int = 30, visible_days:
 
     if visible_days is not None:
         cutoff_date = pd.Timestamp.today() - pd.Timedelta(days=visible_days)
-        df = df[df['date'] >= cutoff_date]
+        df = df[df["date"] >= cutoff_date]
 
     df = df.dropna(subset=[col])
 
-    df['MovingAverage'] = df[col].rolling(window=window, min_periods=1).mean()
-    df['Volatility'] = df[col].pct_change().rolling(window).std() * 100
-    df['Drawdown'], max_drawdown = calculate_drawdown(df[col])
-    df['Return'] = df[col].pct_change()
+    # colonnes internes en snake_case (PEP 8)
+    df["moving_average"] = df[col].rolling(window=window, min_periods=1).mean()
+    df["volatility"] = df[col].pct_change().rolling(window).std() * 100
+    df["drawdown"], max_drawdown = calculate_drawdown(df[col])
+    df["ret"] = df[col].pct_change()
 
     total_change = (df[col].iloc[-1] - df[col].iloc[0]) / df[col].iloc[0] * 100
 
-    stats = {
+    stats: dict[str, float | int | str] = {
         "Analyzed Variable": col,
         "Highest Value": round(float(df[col].max()), 2),
-        "Date of Highest Value": str(df.loc[df[col].idxmax(), 'date'].date()),
+        "Date of Highest Value": str(df.loc[df[col].idxmax(), "date"].date()),
         "Lowest Value": round(float(df[col].min()), 2),
-        "Date of Lowest Value": str(df.loc[df[col].idxmin(), 'date'].date()),
-        "Current Moving Average": round(float(df['MovingAverage'].iloc[-1]), 2),
-        "Recent Volatility (%)": round(float(df['Volatility'].iloc[-1]), 2),
+        "Date of Lowest Value": str(df.loc[df[col].idxmin(), "date"].date()),
+        "Current Moving Average": round(float(df["moving_average"].iloc[-1]), 2),
+        "Recent Volatility (%)": round(float(df["volatility"].iloc[-1]), 2),
         "Maximum Drawdown (%)": round(float(max_drawdown), 2),
         "Total Change (%)": round(float(total_change), 2),
         "Window (days)": int(window),
-        "Visible Period (days)": int(visible_days) if visible_days else "All"
+        "Visible Period (days)": int(visible_days) if visible_days else "All",
     }
 
     return stats

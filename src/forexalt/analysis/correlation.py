@@ -1,18 +1,21 @@
+# path: src/forexalt/analysis/heatmaps.py
 # ============================================================
 # Generate heatmaps to visualize correlation relationships
 # between foreign exchange rates and economic indicators.
 # ============================================================
 
-import pandas as pd
 import matplotlib.pyplot as plt
+import pandas as pd
 import seaborn as sns
+from matplotlib.figure import Figure
+
 
 def heatmap_correlation_exchange_vs_indicators(
     df: pd.DataFrame,
     exchange_rates: list[str],
     indicators: list[str],
-    title: str = "Exchange Rate vs Economic Indicators Correlation"
-) -> plt.Figure:
+    title: str = "Exchange Rate vs Economic Indicators Correlation",
+) -> Figure:
     """
     Compute and create a heatmap showing the correlation between exchange rates
     and selected economic indicators.
@@ -39,9 +42,8 @@ def heatmap_correlation_exchange_vs_indicators(
         If any column listed in `exchange_rates` or `indicators`
         is missing from the DataFrame.
     """
-
     # Validate column existence
-    missing_cols = [col for col in exchange_rates + indicators if col not in df.columns]
+    missing_cols = [col for col in (exchange_rates + indicators) if col not in df.columns]
     if missing_cols:
         raise ValueError(f"Columns not found in the DataFrame: {missing_cols}")
 
@@ -62,7 +64,7 @@ def heatmap_correlation_exchange_vs_indicators(
         linewidths=0.5,
         vmin=-1,
         vmax=1,
-        ax=ax
+        ax=ax,
     )
 
     # Labels and layout
@@ -74,12 +76,11 @@ def heatmap_correlation_exchange_vs_indicators(
     return fig
 
 
-#####between exchange rates#####
 def heatmap_correlation_exchange_rates(
     df: pd.DataFrame,
     exchange_rates: list[str],
-    title: str = "Correlation Between Exchange Rates"
-) -> plt.Figure:
+    title: str = "Correlation Between Exchange Rates",
+) -> Figure:
     """
     Compute and create a heatmap showing the correlation between multiple
     exchange rate variables.
@@ -102,7 +103,6 @@ def heatmap_correlation_exchange_rates(
     ValueError
         If any column listed in `exchange_rates` is missing from the DataFrame.
     """
-
     # Validate column existence
     missing_cols = [col for col in exchange_rates if col not in df.columns]
     if missing_cols:
@@ -124,7 +124,7 @@ def heatmap_correlation_exchange_rates(
         linewidths=0.5,
         vmin=-1,
         vmax=1,
-        ax=ax
+        ax=ax,
     )
 
     # Labels and layout
@@ -134,4 +134,3 @@ def heatmap_correlation_exchange_rates(
     fig.tight_layout()
 
     return fig
-

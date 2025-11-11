@@ -1,13 +1,16 @@
 import runpy
 import shutil
 from pathlib import Path
+
 import pandas as pd
 import pytest
+
 
 def _write_csv(path: Path, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     df = pd.DataFrame(rows)
     df.to_csv(path, index=False)
+
 
 def test_euro_fred_merge_end_to_end(tmp_path: Path):
     repo = tmp_path / "repo"
@@ -19,13 +22,24 @@ def test_euro_fred_merge_end_to_end(tmp_path: Path):
     euro_csv = proc_dir / "euro_merged.csv"
     fred_csv = proc_dir / "fred_merged.csv"
 
-    _write_csv(euro_csv,rows=[{"date": "2015-01-01", "eu": 1.0},{"date": "2015-01-02", "eu": 2.0},],)
-    _write_csv(fred_csv,rows=[{"date": "2015-01-02", "fr": 20.0},{"date": "2015-01-03", "fr": 30.0},],)
+    _write_csv(
+        euro_csv,
+        rows=[
+            {"date": "2015-01-01", "eu": 1.0},
+            {"date": "2015-01-02", "eu": 2.0},
+        ],
+    )
+    _write_csv(
+        fred_csv,
+        rows=[
+            {"date": "2015-01-02", "fr": 20.0},
+            {"date": "2015-01-03", "fr": 30.0},
+        ],
+    )
 
-    real_script = (Path(__file__).resolve().parents[2]
-        / "src"
-        / "preprocessing"
-        / "euro_fred_merged.py")
+    real_script = (
+        Path(__file__).resolve().parents[2] / "src" / "preprocessing" / "euro_fred_merged.py"
+    )
     test_script = src_dir / "euro_fred_merged.py"
     shutil.copy(real_script, test_script)
 
@@ -36,7 +50,11 @@ def test_euro_fred_merge_end_to_end(tmp_path: Path):
 
     out = pd.read_csv(out_csv, parse_dates=["date"]).sort_values("date")
 
-    assert list(out["date"].dt.strftime("%Y-%m-%d")) == ["2015-01-01","2015-01-02","2015-01-03",]
+    assert list(out["date"].dt.strftime("%Y-%m-%d")) == [
+        "2015-01-01",
+        "2015-01-02",
+        "2015-01-03",
+    ]
 
     assert {"eu", "fr"} <= set(out.columns)
 

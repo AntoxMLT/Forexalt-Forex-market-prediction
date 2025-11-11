@@ -5,15 +5,17 @@
 # ============================================================
 
 import subprocess
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import pandas as pd
+
+from src.preprocessing.data_preprocessing import build_data
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
-from src.preprocessing.data_preprocessing import build_data
 
 # ============================================================
 # CONFIGURATION
@@ -30,6 +32,7 @@ PIPELINE_STEPS = [
     [sys.executable, "src/preprocessing/euro_fred_merged.py"],
 ]
 
+
 # ============================================================
 # STEP EXECUTION (silent)
 # ============================================================
@@ -42,6 +45,7 @@ def run_step(command: list[str]):
         stderr=subprocess.DEVNULL,
     )
 
+
 # ============================================================
 # MAIN UPDATE LOGIC (silent)
 # ============================================================
@@ -50,17 +54,13 @@ def update_database() -> pd.DataFrame:
     Full database update: fetch, merge, and rebuild final model dataset.
     Returns the final model DataFrame.  (silent)
     """
-    
+
     for cmd in PIPELINE_STEPS:
         run_step(cmd)
 
-    
     merged_path = DATA_PROCESSED / "euro_fred_final.csv"
     if not merged_path.exists():
         return pd.DataFrame()
-
-    
-    df_merged = pd.read_csv(merged_path, parse_dates=["date"])
 
     # ========================================================
     # STEP 2 — Build the final model dataset (silent)
@@ -97,10 +97,11 @@ def update_database() -> pd.DataFrame:
         file_mapping=FILE_MAPPING,
         processed_col_mapping=PROCESSED_COL_MAPPING,
         variables_voulues=VARIABLES_VOULUES,
-        verbose=False,  
+        verbose=False,
     )
 
     return df_final
+
 
 # ============================================================
 # ENTRY POINT (silent)

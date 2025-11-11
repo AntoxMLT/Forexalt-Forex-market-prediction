@@ -5,13 +5,14 @@
 # ============================================================
 
 from __future__ import annotations
+
 import argparse
 import logging
 import os
 import re
 from functools import reduce
 from pathlib import Path
-from typing import List, Optional
+
 import pandas as pd
 
 BASE: Path = Path(__file__).resolve().parents[2]
@@ -19,15 +20,18 @@ RAW_DIR: Path = BASE / "data" / "raw"
 OUT_PATH: Path = BASE / "data" / "processed" / "euro_merged.csv"
 OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-FILES: List[str] = ["prc_hicp_manr.tsv",
+FILES: list[str] = [
+    "prc_hicp_manr.tsv",
     "tec00001.tsv",
     "irt_lt_mcby_m.tsv",
     "irt_st_m.tsv",
     "sts_inpr_m.tsv",
     "sts_trtu_m.tsv",
-    "tps00203.tsv",]
+    "tps00203.tsv",
+]
 
-PREFERRED_GEOS: List[str] = ["EU27_2020"]
+PREFERRED_GEOS: list[str] = ["EU27_2020"]
+
 
 def col_name_from(path: str) -> str:
     """Extract the base column name from a TSV file path.
@@ -45,7 +49,8 @@ def col_name_from(path: str) -> str:
             fname = base
     return fname.split(".")[-1]
 
-def _parse_date_label(lbl: str) -> Optional[str]:
+
+def _parse_date_label(lbl: str) -> str | None:
     """Normalize Eurostat-style date labels to ISO format.
 
     Args:
@@ -66,11 +71,11 @@ def _parse_date_label(lbl: str) -> Optional[str]:
         month = {1: "01", 2: "04", 3: "07", 4: "10"}[q]
         return f"{s[:4]}-{month}"
     if re.fullmatch(r"\d{4}", s):
-        return s 
+        return s
     return None
 
 
-def _clean_value(v: str) -> Optional[float]:
+def _clean_value(v: str) -> float | None:
     """Convert Eurostat textual values to floats.
 
     Args:
@@ -92,13 +97,14 @@ def _pick_geo_row(df: pd.DataFrame) -> pd.Series:
     """Pick a single preferred geography row."""
     key_col = df.columns[0]
     for g in PREFERRED_GEOS:
-        hit = df[df[key_col].astype(str).str.contains(fr"\b{re.escape(g)}\b", na=False)]
+        hit = df[df[key_col].astype(str).str.contains(rf"\b{re.escape(g)}\b", na=False)]
         if not hit.empty:
             return hit.iloc[0]
     date_cols = df.columns[1:]
     mask = df[date_cols].apply(lambda row: row.astype(str).str.strip().ne(":").any(), axis=1)
     fallback = df[mask]
     return (fallback if not fallback.empty else df).iloc[0]
+
 
 def read_series_tsv(tsv_name: str) -> pd.DataFrame:
     """Read and transform a Eurostat TSV file into a daily time series.
@@ -132,9 +138,11 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
     key_col = df.columns[0]
     df[key_col] = df[key_col].astype(str)
 
-    time_cols = [c for c in df.columns[1:]
-    if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?|Q[1-4]|M\d{2})", c)
-    or re.fullmatch(r"\d{4}", c)]
+    time_cols = [
+        c
+        for c in df.columns[1:]
+        if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?|Q[1-4]|M\d{2})", c) or re.fullmatch(r"\d{4}", c)
+    ]
 
     if not time_cols:
         logging.warning("No time-like columns in %s -> %s", tsv_name, df.columns.tolist())
@@ -154,8 +162,10 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
             chosen = hit.iloc[0]
             break
     if chosen is None:
+
         def _count_values(row):
             return sum(1 for c in time_cols if (str(row[c]).strip() not in {":", "", "None"}))
+
         df["_count"] = df.apply(_count_values, axis=1)
         if df["_count"].max() == 0:
             logging.warning("All values are ':' in %s; returning empty series", tsv_name)
@@ -167,7 +177,7 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
     tmp["date"] = tmp["label"].map(_parse_date_label)
     tmp["value"] = tmp["raw"].map(_clean_value)
 
-    tmp = tmp.dropna(subset=["date"])  
+    tmp = tmp.dropna(subset=["date"])
     is_year = tmp["date"].astype(str).str.fullmatch(r"\d{4}", na=False)
     is_month = tmp["date"].astype(str).str.fullmatch(r"\d{4}-\d{2}", na=False)
     is_day = tmp["date"].astype(str).str.fullmatch(r"\d{4}-\d{2}-\d{2}", na=False)
@@ -179,7 +189,7 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
         daily["date"] = pd.to_datetime(daily["date"], errors="coerce")
         daily = daily.dropna(subset=["date"])
         expanded.append(daily[["date", "value"]])
-  
+
     monthly = tmp[is_month].copy()
     for _, row in monthly.iterrows():
         dm, v = row["date"], row["value"]
@@ -203,14 +213,15 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
     series = pd.concat(expanded, ignore_index=True)
     series["date"] = pd.to_datetime(series["date"], errors="coerce")
     series = series.dropna(subset=["date"])
-    series = (series.groupby("date", as_index=False, sort=True)
-                    .agg(value=("value", "last"))
-                    .rename(columns={"value": col_value}))
+    series = (
+        series.groupby("date", as_index=False, sort=True)
+        .agg(value=("value", "last"))
+        .rename(columns={"value": col_value})
+    )
     return series
 
 
-
-def merge_wide(files: List[str]) -> pd.DataFrame:
+def merge_wide(files: list[str]) -> pd.DataFrame:
     """Merge all Eurostat series into a single wide-format DataFrame.
 
     Args:
@@ -223,8 +234,9 @@ def merge_wide(files: List[str]) -> pd.DataFrame:
     frames = [f for f in frames if not f.empty]
     if not frames:
         raise ValueError("No valid series found. Check FILES and data/raw.")
-    wide = reduce(lambda l, r: pd.merge(l, r, on="date", how="outer"), frames)
+    wide = reduce(lambda left, right: pd.merge(left, right, on="date", how="outer"), frames)
     return wide.sort_values("date")
+
 
 def save() -> None:
     """Merge Eurostat TSVs into a wide CSV."""
@@ -238,13 +250,24 @@ def save() -> None:
     wide.to_csv(OUT_PATH, index=False, encoding="utf-8")
     logging.info("Wrote CSV: %s", OUT_PATH)
 
+
 def _parse_args() -> argparse.Namespace:
     """Parse CLI arguments for Eurostat merge script."""
     parser = argparse.ArgumentParser(description="Eurostat merge pipeline (for CI schedules).")
-    parser.add_argument("--raw-dir", default=os.getenv("EUROSTAT_RAW_DIR", ""), help="Override RAW_DIR path")
-    parser.add_argument("--out", default=os.getenv("EUROSTAT_OUT", ""), help="Override OUT_PATH path")
-    parser.add_argument("--files", nargs="*", default=[], help="Override FILES (space-separated). Example: --files a.tsv b.tsv",)
+    parser.add_argument(
+        "--raw-dir", default=os.getenv("EUROSTAT_RAW_DIR", ""), help="Override RAW_DIR path"
+    )
+    parser.add_argument(
+        "--out", default=os.getenv("EUROSTAT_OUT", ""), help="Override OUT_PATH path"
+    )
+    parser.add_argument(
+        "--files",
+        nargs="*",
+        default=[],
+        help="Override FILES (space-separated). Example: --files a.tsv b.tsv",
+    )
     return parser.parse_args()
+
 
 def _apply_env_overrides() -> None:
     """Apply environment variable and CLI overrides for Eurostat paths."""
@@ -267,9 +290,11 @@ def _apply_env_overrides() -> None:
     if files:
         FILES = files
 
+
 def main() -> None:
     _apply_env_overrides()
     save()
+
 
 if __name__ == "__main__":
     main()

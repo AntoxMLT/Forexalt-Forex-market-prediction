@@ -1,12 +1,12 @@
 import gzip
+import sys
 import types
-from io import BytesIO
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
-import pandas as pd
+
 import pytest
 from data_ingestion import eurostat_pipeline as mod
-import sys
 
 
 def _gz_bytes(text: bytes) -> bytes:
@@ -14,6 +14,7 @@ def _gz_bytes(text: bytes) -> bytes:
     with gzip.GzipFile(fileobj=buf, mode="wb") as gz:
         gz.write(text)
     return buf.getvalue()
+
 
 class _FakeResp:
     def __init__(self, content: bytes, status=200):
@@ -24,13 +25,13 @@ class _FakeResp:
         if self.status_code >= 400:
             raise mod.requests.HTTPError(f"HTTP {self.status_code}")
 
+
 def test_fetch_writes_tsv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """It should download gzipped TSV, decompress it, and write a .tsv file."""
     monkeypatch.setattr(mod, "RAW_DIR", tmp_path, raising=True)
     payload = b"a\tb\n1\t2\n"
 
     def fake_get(url: str, *args, **kwargs):
-        
         assert "format=TSV" in url and "compressed=true" in url
         return _FakeResp(_gz_bytes(payload))
 
@@ -63,17 +64,20 @@ def test_run_once_partial_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     assert "Ingestion finished with errors" in caplog.text
 
 
-
 def test_next_run_time_rules():
     """Before 23:00 -> same day 23:00; after 23:00 -> next day 23:00 (Europe/Paris)."""
     tz = mod.PARIS_TZ
     now = datetime(2025, 3, 10, 22, 59, 59, tzinfo=tz)
     nxt = mod._next_run_time(now)
-    assert nxt == datetime(2025, 3, 10, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz)
+    assert nxt == datetime(
+        2025, 3, 10, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz
+    )
 
     now2 = datetime(2025, 3, 10, 23, 0, 1, tzinfo=tz)
     nxt2 = mod._next_run_time(now2)
-    assert nxt2 == datetime(2025, 3, 11, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz)
+    assert nxt2 == datetime(
+        2025, 3, 11, mod.DAILY_HOUR, mod.DAILY_MINUTE, mod.DAILY_SECOND, tzinfo=tz
+    )
 
 
 def test_parse_args():

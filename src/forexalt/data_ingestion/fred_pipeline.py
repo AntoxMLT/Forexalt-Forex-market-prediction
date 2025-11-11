@@ -5,14 +5,17 @@
 # ============================================================
 
 from __future__ import annotations
+
 import argparse
 import csv
 import logging
 import os
 import sys
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple, List
+from typing import Any
+
 import pandas as pd
 import requests
 
@@ -29,7 +32,7 @@ FRED_BASE_URL: str = "https://api.stlouisfed.org/fred/series/observations"
 DEFAULT_START_DATE: str = "2015-01-01"
 HTTP_TIMEOUT_SECONDS: int = 60
 
-SERIES: Dict[str, str] = {# Interest rates (policy & curve)
+SERIES: dict[str, str] = {  # Interest rates (policy & curve)
     "FEDFUNDS": "FEDFUNDS",
     "DFF": "DFF",
     "DGS1": "DGS1",
@@ -69,16 +72,21 @@ SERIES: Dict[str, str] = {# Interest rates (policy & curve)
     "DTWEXAFEGS": "DTWEXAFEGS",
     "DEXUSEU": "DEXUSEU",
     "DEXUSUK": "DEXUSUK",
-    "DEXJPUS": "DEXJPUS",}
+    "DEXJPUS": "DEXJPUS",
+}
 
-logging.basicConfig( level=logging.INFO,
+logging.basicConfig(
+    level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],)
+    handlers=[logging.StreamHandler(sys.stdout)],
+)
 logger = logging.getLogger("fred_pipeline")
+
 
 def _running_in_gitlab_schedule() -> bool:
     """True si le pipeline a été déclenché par un Schedule GitLab."""
     return os.getenv("CI_PIPELINE_SOURCE") == "schedule"
+
 
 def _env_or(default: str, *keys: str) -> str:
     """Retourne la première variable d'env non vide parmi keys, sinon default."""
@@ -88,10 +96,13 @@ def _env_or(default: str, *keys: str) -> str:
             return v.strip()
     return default
 
+
 @dataclass(frozen=True)
 class SeriesFilePaths:
     """Paths for one series CSV."""
+
     csv: Path
+
 
 def series_paths(logical_name: str, out_dir: Path = RAW_DIR) -> SeriesFilePaths:
     """Return the CSV path for a series."""
@@ -102,28 +113,31 @@ def fetch_series_payload(series_id: str, start: str = DEFAULT_START_DATE) -> Map
     """Call FRED and return the JSON payload."""
     if not FRED_API_KEY or FRED_API_KEY.strip() == "":
         raise RuntimeError(
-            "FRED API key is not configured. Set DEFAULT_FRED_API_KEY or export FRED_API_KEY.")
-    params: Dict[str, str] = {"series_id": series_id,
+            "FRED API key is not configured. Set DEFAULT_FRED_API_KEY or export FRED_API_KEY."
+        )
+    params: dict[str, str] = {
+        "series_id": series_id,
         "api_key": FRED_API_KEY,
         "file_type": "json",
-        "observation_start": start,}
+        "observation_start": start,
+    }
     resp = requests.get(FRED_BASE_URL, params=params, timeout=HTTP_TIMEOUT_SECONDS)
     resp.raise_for_status()
     return resp.json()
 
 
-def normalize_rows(payload: Mapping[str, Any]) -> List[Tuple[str, str]]:
+def normalize_rows(payload: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Turn FRED observations into [(date, value_str)]."""
-    rows: List[Tuple[str, str]] = []
+    rows: list[tuple[str, str]] = []
     for obs in payload.get("observations", []):
         date_str: str = str(obs.get("date", ""))
-        raw: Optional[str] = obs.get("value", "")
+        raw: str | None = obs.get("value", "")
         value: str = "" if raw in (None, ".", "") else str(raw)
         rows.append((date_str, value))
     return rows
 
 
-def _read_last_csv_date(path: Path) -> Optional[pd.Timestamp]:
+def _read_last_csv_date(path: Path) -> pd.Timestamp | None:
     """Return the last date present in an existing CSV."""
     if not path.exists():
         return None
@@ -136,9 +150,11 @@ def _read_last_csv_date(path: Path) -> Optional[pd.Timestamp]:
         return None
 
 
-def write_csv_incremental(logical_name: str,
-    rows: List[Tuple[str, str]],
-    out_dir: Path = RAW_DIR,) -> Tuple[Path, int]:
+def write_csv_incremental(
+    logical_name: str,
+    rows: list[tuple[str, str]],
+    out_dir: Path = RAW_DIR,
+) -> tuple[Path, int]:
     """Create or append only new dates to the series CSV.
     Returns (csv_path, added_rows_count).
     """
@@ -161,7 +177,7 @@ def write_csv_incremental(logical_name: str,
             w.writerows(rows)
         return csv_path, len(rows)
 
-    new_rows: List[Tuple[str, str]] = []
+    new_rows: list[tuple[str, str]] = []
     for d, v in rows:
         try:
             ts = pd.to_datetime(d)
@@ -184,8 +200,8 @@ def write_csv_incremental(logical_name: str,
 
 def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     """
-    If the series is daily (not ~1-3 days and several weekdays),    
-    add lines for Saturday/Sunday by copying the value from Friday.   
+    If the series is daily (not ~1-3 days and several weekdays),
+    add lines for Saturday/Sunday by copying the value from Friday.
     Do not touch the missing working days.
     """
     if not csv_path.exists():
@@ -209,7 +225,7 @@ def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     gaps = df_daily["date"].diff().dt.days.dropna()
     median_gap = gaps.median() if not gaps.empty else None
     multi_weekdays = df_daily["date"].dt.dayofweek.nunique() > 1
-    is_daily = (median_gap is not None and median_gap <= 3 and multi_weekdays)
+    is_daily = median_gap is not None and median_gap <= 3 and multi_weekdays
     if not is_daily:
         return
 
@@ -237,16 +253,20 @@ def _maybe_fill_weekends_daily(csv_path: Path, logical_name: str) -> None:
     out.to_csv(csv_path, index=False)
 
 
-def collect_all(series: Mapping[str, str] = SERIES,
+def collect_all(
+    series: Mapping[str, str] = SERIES,
     start: str = DEFAULT_START_DATE,
-    out_dir: Path = RAW_DIR,) -> None:
+    out_dir: Path = RAW_DIR,
+) -> None:
     """Fetch each configured series and upsert its CSV."""
     any_fail = False
 
     try:
         key = os.getenv("FRED_API_KEY")
         if key:
-            masked = f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}" if len(key) > 8 else "*" * len(key)
+            masked = (
+                f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}" if len(key) > 8 else "*" * len(key)
+            )
             logger.info("FRED_API_KEY present (masked): %s", masked)
         else:
             logger.warning("FRED_API_KEY not set – some FRED requests may be skipped.")
@@ -258,7 +278,7 @@ def collect_all(series: Mapping[str, str] = SERIES,
             payload = fetch_series_payload(series_id, start=start)
             rows = normalize_rows(payload)
             path, added = write_csv_incremental(logical_name, rows, out_dir=out_dir)
-            if logical_name not in ['DEXUSEU']:
+            if logical_name not in ["DEXUSEU"]:
                 _maybe_fill_weekends_daily(path, logical_name)
             else:
                 logger.info(f"Skipping weekend fill for {logical_name}")
@@ -298,7 +318,7 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _select_series(all_series: Mapping[str, str], wanted: Iterable[str]) -> Dict[str, str]:
+def _select_series(all_series: Mapping[str, str], wanted: Iterable[str]) -> dict[str, str]:
     """Filter series by logical names, ignore unknown ones."""
     wanted_list = list(wanted)
     if not wanted_list:
