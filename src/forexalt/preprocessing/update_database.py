@@ -6,37 +6,22 @@
 
 import subprocess
 import sys
-from pathlib import Path
 
 import pandas as pd
 
-from src.preprocessing.data_preprocessing import build_data
+from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
+from forexalt.preprocessing.data_preprocessing import build_data
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.append(str(ROOT_DIR))
-
-
-# ============================================================
-# CONFIGURATION
-# ============================================================
-BASE_DIR = Path(__file__).resolve().parents[2]  # project root
-DATA_RAW = BASE_DIR / "data" / "raw"
-DATA_PROCESSED = BASE_DIR / "data" / "processed"
-
-PIPELINE_STEPS = [
-    [sys.executable, "src/data_ingestion/fred_pipeline.py"],
-    [sys.executable, "src/data_ingestion/eurostat_pipeline.py"],
-    [sys.executable, "src/preprocessing/fred_merged.py"],
-    [sys.executable, "src/preprocessing/eurostat_merged.py"],
-    [sys.executable, "src/preprocessing/euro_fred_merged.py"],
+PIPELINE_STEPS: list[list[str]] = [
+    [sys.executable, "-m", "forexalt.data_ingestion.fred_pipeline"],
+    [sys.executable, "-m", "forexalt.data_ingestion.eurostat_pipeline"],
+    [sys.executable, "-m", "forexalt.preprocessing.fred_merged"],
+    [sys.executable, "-m", "forexalt.preprocessing.eurostat_merged"],
+    [sys.executable, "-m", "forexalt.preprocessing.euro_fred_merged"],
 ]
 
 
-# ============================================================
-# STEP EXECUTION (silent)
-# ============================================================
-def run_step(command: list[str]):
+def run_step(command: list[str]) -> None:
     """Run one pipeline step with no console output."""
     subprocess.run(
         command,
@@ -46,25 +31,21 @@ def run_step(command: list[str]):
     )
 
 
-# ============================================================
-# MAIN UPDATE LOGIC (silent)
-# ============================================================
 def update_database() -> pd.DataFrame:
     """
     Full database update: fetch, merge, and rebuild final model dataset.
     Returns the final model DataFrame.  (silent)
     """
-
+    # 1) lancer toutes les étapes de pipeline
     for cmd in PIPELINE_STEPS:
         run_step(cmd)
 
+    # 2) vérifier que le merge final existe
     merged_path = DATA_PROCESSED / "euro_fred_final.csv"
     if not merged_path.exists():
         return pd.DataFrame()
 
-    # ========================================================
-    # STEP 2 — Build the final model dataset (silent)
-    # ========================================================
+    # 3) construire le dataset final pour le modèle
     MASTER_VARIABLE_NAME = "EURUSD"
 
     FILE_MAPPING = {
@@ -103,9 +84,10 @@ def update_database() -> pd.DataFrame:
     return df_final
 
 
-# ============================================================
-# ENTRY POINT (silent)
-# ============================================================
-if __name__ == "__main__":
-    # Pas de print ici non plus
+def cli() -> None:
+    """Entry point for CLI (forexalt-update)."""
     _ = update_database()
+
+
+if __name__ == "__main__":
+    cli()

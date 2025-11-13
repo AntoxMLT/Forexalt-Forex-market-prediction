@@ -22,8 +22,9 @@ from zoneinfo import ZoneInfo
 import requests
 from requests import Response
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-RAW_DIR = PROJECT_ROOT / "data" / "raw"
+from forexalt.config.paths import DATA_RAW
+
+RAW_DIR = DATA_RAW
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
 START_YEAR = int(os.getenv("EUROSTAT_START_YEAR", "2015"))

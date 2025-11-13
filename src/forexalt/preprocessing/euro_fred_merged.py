@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pandas as pd
 
-BASE = Path(__file__).resolve().parents[2]
-PROC = BASE / "data" / "processed"
+from forexalt.config.paths import DATA_PROCESSED
+
+PROC = DATA_PROCESSED
 PROC.mkdir(parents=True, exist_ok=True)
 
 EURO_FILE = PROC / "euro_merged.csv"

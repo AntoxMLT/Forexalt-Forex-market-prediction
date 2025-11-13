@@ -19,11 +19,13 @@ from typing import Any
 import pandas as pd
 import requests
 
+from forexalt.config.paths import DATA_RAW
+
 # -------------------- Default Configuration --------------------
 DEFAULT_FRED_API_KEY: str = "c81fda5ad6e456e7f9a0de1cef1f4bd0"
 
-PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
-RAW_DIR: Path = PROJECT_ROOT / "data" / "raw"
+
+RAW_DIR: Path = DATA_RAW
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
 FRED_API_KEY: str = os.getenv("FRED_API_KEY", DEFAULT_FRED_API_KEY)

@@ -15,9 +15,10 @@ from pathlib import Path
 
 import pandas as pd
 
-BASE: Path = Path(__file__).resolve().parents[2]
-RAW_DIR: Path = BASE / "data" / "raw"
-OUT_PATH: Path = BASE / "data" / "processed" / "euro_merged.csv"
+from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
+
+RAW_DIR: Path = DATA_RAW
+OUT_PATH: Path = DATA_PROCESSED / "euro_merged.csv"
 OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 FILES: list[str] = [

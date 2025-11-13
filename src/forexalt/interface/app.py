@@ -4,19 +4,29 @@ import pickle
 import subprocess
 import sys
 from datetime import timedelta
-from pathlib import Path
+from importlib.resources import files
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.models.linear_model import prepare_monthly_data
+from forexalt.analysis.trend_plot import (
+    plot_exchange_rate,
+    plot_macro_group,
+    plot_stationary_spread,
+)
 
-# -----------------------------------------------------------------------------
+# Imports internes du package
+from forexalt.models.linear_model import prepare_monthly_data
+
+# ---------------------------------------------------------------------
 # App config
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 st.set_page_config(
-    page_title="ForeXalt", page_icon="💹", layout="wide", initial_sidebar_state="expanded"
+    page_title="ForeXalt",
+    page_icon="💹",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 PRIMARY = "#2A8C55"
@@ -67,36 +77,30 @@ section[data-testid="stSidebar"] hr{
     unsafe_allow_html=True,
 )
 
-
-# -----------------------------------------------------------------------------
-# Data loading — cached with file mtime as cache key so it refreshes when CSV updates
-# -----------------------------------------------------------------------------
-
-DATA_CANDIDATES = [
-    Path(__file__).resolve().parents[2] / "data" / "processed" / "data_for_model.csv",
-]
-
-
-def _pick_data_path() -> Path | None:
-    for p in DATA_CANDIDATES:
-        if p.exists():
-            return p
-    return None
-
-
-def _data_mtime_key(p: Path | None) -> float:
-    try:
-        return p.stat().st_mtime if p else -1.0
-    except FileNotFoundError:
-        return -1.0
+# ---------------------------------------------------------------------
+# Data loading — simple, sans constantes inutiles
+# ---------------------------------------------------------------------
 
 
 @st.cache_data(show_spinner=False)
-def load_model_data(path: Path | None, mtime_key: float) -> pd.DataFrame:
-    """Load and prepare model data. Cache invalidates when file mtime changes."""
-    df = pd.read_csv(path)
+def load_model_data() -> pd.DataFrame:
+    """
+    Charge data/processed/data_for_model.csv.
+    On suppose que l'app est lancée depuis la racine du projet.
+    """
+    csv_path = "data/processed/data_for_model.csv"
+
+    try:
+        df = pd.read_csv(csv_path)
+    except FileNotFoundError:
+        st.error(
+            f"`data_for_model.csv` not found at {csv_path}.\n\n"
+            "Run the **Update Database** pipeline or check your project structure."
+        )
+        return pd.DataFrame()
+
     if "date" not in df.columns:
-        st.error(f"`date` column not found in {path.name}. Columns: {list(df.columns)}")
+        st.error(f"`date` column not found in data_for_model.csv. Columns: {list(df.columns)}")
         return pd.DataFrame()
 
     df["date"] = pd.to_datetime(df["date"], errors="coerce")
@@ -113,9 +117,8 @@ def _set_route(name: str):
 
 
 def sidebar_router() -> str:
-    st.sidebar.image(
-        str(Path(__file__).resolve().parents[0] / "assets" / "logo.png"), width="stretch"
-    )  # Streamlit récent
+    st.sidebar.image("src/forexalt/interface/assets/logo.png", use_container_width=True)
+
     st.sidebar.caption("Forex analytics")
 
     if "route" not in st.session_state:
@@ -126,20 +129,42 @@ def sidebar_router() -> str:
     st.sidebar.markdown(
         """
         <style>
+          /* Fond + texte de toute la sidebar */
+          [data-testid="stSidebar"] {
+            background:#2A8C55 !important;
+            border-right:none !important;
+          }
+          [data-testid="stSidebar"] h1,
+          [data-testid="stSidebar"] h2,
+          [data-testid="stSidebar"] h3,
+          [data-testid="stSidebar"] p,
+          [data-testid="stSidebar"] span,
+          [data-testid="stSidebar"] svg,
+          [data-testid="stSidebar"] svg path{
+            color:#1A1A1A !important;
+            fill:#FFFFFF !important;
+          }
+          [data-testid="stSidebar"] hr{
+            border-color:rgba(255,255,255,.25) !important;
+          }
+
+          /* Boutons de navigation */
           .fx-pill > div > button {
             width: 100%;
             padding: .8rem 1rem;
             border-radius: 16px !important;
-            border: 1px solid rgba(255,255,255,.12);
-            background: #1f2937;
-            color: #e5e7eb;
+            border: 1px solid rgba(0,0,0,.08) !important;
+            background:#FFFFFF !important;
+            color:#1A1A1A !important;
             font-weight: 700;
           }
-          .fx-pill > div > button:hover { background: #273244; }
+          .fx-pill > div > button:hover {
+            filter:brightness(0.98);
+          }
           .fx-pill.active > div > button {
-            background: #6d28d9 !important;
-            border-color: #6d28d9 !important;
-            color: #fff !important;
+            background:#FFFFFF !important;
+            color:#2A8C55 !important;
+            border:2px solid #2A8C55 !important;
           }
         </style>
         """,
@@ -165,9 +190,9 @@ def sidebar_router() -> str:
     return st.session_state["route"]
 
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Disclaimer modal — reject => stop
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 DISCLAIMER_TEXT = """
 This application is strictly for **educational** and **research** purposes.
 It **does not** constitute financial advice. Do **not** use it to make investment decisions.
@@ -215,21 +240,18 @@ def show_disclaimer_once():
         _inline()
 
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Page: Home
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 def run_update_database():
-    """Run the update_database.py script and display logs in Streamlit."""
-    update_script = Path(__file__).resolve().parents[1] / "preprocessing" / "update_database.py"
-
-    if not update_script.exists():
-        st.error(f"Script not found: {update_script}")
-        return
-
+    """Run the update_database module and display logs in Streamlit."""
     with st.spinner("Updating FRED and Eurostat databases... This may take a few minutes"):
         try:
+            # On lance le module, pas un chemin .py
             result = subprocess.run(
-                [sys.executable, str(update_script)], capture_output=True, text=True
+                [sys.executable, "-m", "forexalt.preprocessing.update_database"],
+                capture_output=True,
+                text=True,
             )
 
             if result.returncode == 0:
@@ -237,7 +259,7 @@ def run_update_database():
                 st.code(result.stdout, language="bash")
             else:
                 st.error("An error occurred during the update.")
-                st.code(result.stderr, language="bash")
+                st.code(result.stderr or result.stdout, language="bash")
 
         except Exception as e:
             st.error(f"Unexpected error: {e}")
@@ -257,7 +279,7 @@ def render_home(df: pd.DataFrame):
         """
     )
 
-    if df is not None and not df.empty:
+    if not df.empty:
         c1, c2, c3 = st.columns(3)
         c1.metric("Observations", len(df))
         c2.metric("Date start", f"{df['date'].min().date()}")
@@ -288,11 +310,9 @@ def render_home(df: pd.DataFrame):
     )
 
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Page: Rates
-# -----------------------------------------------------------------------------
-
-
+# ---------------------------------------------------------------------
 def render_rates(df: pd.DataFrame):
     st.title("📊 Exchange Rate (EUR/USD)")
 
@@ -319,8 +339,6 @@ def render_rates(df: pd.DataFrame):
     mask = (df["date"] >= d1) & (df["date"] <= d2)
     subset = df.loc[mask, ["date", "EURUSD"]].dropna()
 
-    from src.analysis.trend_plot import plot_exchange_rate
-
     fig = plot_exchange_rate(subset, "EURUSD", ma_window=30)
 
     ymin, ymax = float(subset["EURUSD"].min()), float(subset["EURUSD"].max())
@@ -345,8 +363,6 @@ def render_rates(df: pd.DataFrame):
     H = 380
 
     with col1:
-        from src.analysis.trend_plot import plot_macro_group
-
         dfu = df.loc[mask, ["date", "US_u"]].dropna()
         fig_u = plot_macro_group(dfu, ["US_u"], "US Unemployment Rate")
         fig_u.update_layout(
@@ -358,8 +374,6 @@ def render_rates(df: pd.DataFrame):
         st.plotly_chart(fig_u, width="stretch")
 
     with col2:
-        from src.analysis.trend_plot import plot_stationary_spread
-
         df_sp = df.loc[mask, ["date", "US_TY10", "EU_TY10"]].dropna()
         fig_sp = plot_stationary_spread(df_sp, us_col="US_TY10", eu_col="EU_TY10", ma_window=200)
         fig_sp.update_layout(
@@ -371,17 +385,16 @@ def render_rates(df: pd.DataFrame):
         st.plotly_chart(fig_sp, width="stretch")
 
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Page: Prediction
-# -----------------------------------------------------------------------------
-
-
-MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "linear_model.pkl"
+# ---------------------------------------------------------------------
 
 
 @st.cache_resource(show_spinner=False)
 def _load_pipeline():
-    return pickle.loads(MODEL_PATH.read_bytes())
+    """Charge linear_model.pkl depuis le package forexalt.models."""
+    model_bytes = files("forexalt.models").joinpath("linear_model.pkl").read_bytes()
+    return pickle.loads(model_bytes)
 
 
 def get_predict_fn():
@@ -485,9 +498,9 @@ def render_prediction(df: pd.DataFrame):
         st.info("Click **Predict t+1** to run the model (.pkl) on the latest data.")
 
 
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Main flow
-# -----------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 def main():
     show_disclaimer_once()
     if st.session_state.get("accepted_disclaimer") is False:
@@ -495,22 +508,16 @@ def main():
 
     route = sidebar_router()
 
-    df = None
+    df = pd.DataFrame()
     if route in ("Home", "Rates", "Prediction"):
-        data_path = _pick_data_path()
-        if not data_path:
-            st.error("No dataset found in data/processed/. " "Expected one of: data_for_model.csv")
-            df = pd.DataFrame()
-        else:
-            with st.spinner(f"Loading data from {data_path.name}…"):
-                df = load_model_data(data_path, _data_mtime_key(data_path))
+        df = load_model_data()
 
     if route == "Home":
-        render_home(df if df is not None else pd.DataFrame())
+        render_home(df)
     elif route == "Rates":
-        render_rates(df if df is not None else pd.DataFrame())
+        render_rates(df)
     elif route == "Prediction":
-        render_prediction(df if df is not None else pd.DataFrame())
+        render_prediction(df)
     else:
         st.error("Unknown page.")
 
