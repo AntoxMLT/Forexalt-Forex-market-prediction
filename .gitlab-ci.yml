@@ -2,7 +2,6 @@ stages:
   - lint
   - test
 
-# Template commun : installe uv et les deps (groupe dev)
 .ci-template:
   image: python:3.13-slim
   cache:
@@ -12,19 +11,18 @@ stages:
   variables:
     UV_CACHE_DIR: .uv-cache
   before_script:
+    - apt-get update && apt-get install -y git  # <─ IMPORTANT
     - python -m pip install --upgrade pip
     - python -m pip install uv
     - uv sync --frozen --group dev
 
-# Lint avec pre-commit (ruff + hooks)
 lint:
   stage: lint
   extends: .ci-template
   script:
     - uv run pre-commit run --all-files --show-diff-on-failure
-  allow_failure: false   # tu peux le passer à true au début si tu veux juste voir
+  allow_failure: false
 
-# Tests pytest
 test:
   stage: test
   extends: .ci-template
