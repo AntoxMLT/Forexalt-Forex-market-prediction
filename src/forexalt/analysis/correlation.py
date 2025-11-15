@@ -1,8 +1,8 @@
 # path: src/forexalt/analysis/heatmaps.py
-# ============================================================
+# ---------------------------------------------------------
 # Generate heatmaps to visualize correlation relationships
 # between foreign exchange rates and economic indicators.
-# ============================================================
+# ---------------------------------------------------------
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -17,30 +17,19 @@ def heatmap_correlation_exchange_vs_indicators(
     title: str = "Exchange Rate vs Economic Indicators Correlation",
 ) -> Figure:
     """
-    Compute and create a heatmap showing the correlation between exchange rates
-    and selected economic indicators.
+    Create a heatmap showing correlation between exchange rates and indicators.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Dataset containing both exchange rate and economic indicator columns.
-    exchange_rates : list[str]
-        List of column names representing exchange rates (target variables).
-    indicators : list[str]
-        List of column names representing economic indicators.
-    title : str, optional
-        Custom title for the heatmap. Default is
-        "Exchange Rate vs Economic Indicators Correlation".
+    Args:
+        df: Dataset containing both exchange rate and indicator columns.
+        exchange_rates: List of exchange rate column names.
+        indicators: List of economic indicator column names.
+        title: Title for the heatmap.
 
-    Returns
-    -------
-        - fig : Matplotlib Figure object containing the heatmap.
+    Returns:
+        A Matplotlib Figure containing the heatmap.
 
-    Raises
-    ------
-    ValueError
-        If any column listed in `exchange_rates` or `indicators`
-        is missing from the DataFrame.
+    Raises:
+        ValueError: If any requested columns are missing.
     """
     # Validate column existence
     missing_cols = [col for col in (exchange_rates + indicators) if col not in df.columns]
@@ -85,23 +74,16 @@ def heatmap_correlation_exchange_rates(
     Compute and create a heatmap showing the correlation between multiple
     exchange rate variables.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Dataset containing exchange rate columns.
-    exchange_rates : list[str]
-        List of column names representing exchange rates.
-    title : str, optional
-        Custom title for the heatmap. Default is "Correlation Between Exchange Rates".
+    Args:
+        df: Dataset containing exchange rate columns.
+        exchange_rates: List of exchange rate column names.
+        title: Title for the heatmap.
 
-    Returns
-    -------
-        - fig : Matplotlib Figure object containing the heatmap.
+    Returns:
+        A Matplotlib Figure containing the heatmap.
 
-    Raises
-    ------
-    ValueError
-        If any column listed in `exchange_rates` is missing from the DataFrame.
+    Raises:
+        ValueError: If any requested exchange rate column is missing.
     """
     # Validate column existence
     missing_cols = [col for col in exchange_rates if col not in df.columns]

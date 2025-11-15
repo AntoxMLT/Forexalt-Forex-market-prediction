@@ -1,22 +1,22 @@
 # path: src/forexalt/analysis/plots.py
-# ============================================================
+# ------------------------------------------------------------
 # Create interactive Plotly visualizations for exchange rates,
 # volatility, cumulative performance, and macroeconomic data.
-# ============================================================
+# ------------------------------------------------------------
 
 import pandas as pd
 import plotly.graph_objects as go
 
 # ----- global style settings -----
-brand_green = "#007F5F"
-background = "#FFFFFF"
-text_color = brand_green
+BRAND_GREEN = "#007F5F"
+BACKGROUND = "#FFFFFF"
+TEXT_COLOR = BRAND_GREEN
 
-common_layout = dict(
+COMMON_LAYOUT = dict(
     template="simple_white",
-    plot_bgcolor=background,
-    paper_bgcolor=background,
-    font=dict(color=text_color, size=14),
+    plot_bgcolor=BACKGROUND,
+    paper_bgcolor=BACKGROUND,
+    font=dict(color=TEXT_COLOR, size=14),
     hovermode="x unified",
     xaxis=dict(
         title="Date",
@@ -31,9 +31,9 @@ common_layout = dict(
         ),
         rangeslider=dict(visible=True),
         type="date",
-        color=text_color,
+        color=TEXT_COLOR,
     ),
-    yaxis=dict(color=text_color),
+    yaxis=dict(color=TEXT_COLOR),
 )
 
 
@@ -42,18 +42,12 @@ def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Fi
     """
     Create an interactive chart for an USD/X exchange rate.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing at least 'date' and the target column.
-    col : str
-        Column name of the exchange rate (e.g., 'DEXUSEU').
-    ma_window : int, optional
-        Window size for the moving average (default is 30).
+    Args:
+        df: DataFrame containing at least 'date' and the target column.
+        col: Column name of the exchange rate (e.g., "EURUSD").
+        ma_window: Window size for the moving average. Optional. Default is 30.
 
-    Returns
-    -------
-    go.Figure
+    Returns: 
         Plotly figure object with the exchange rate and moving average, including max/min annotations.
     """
     if col not in df.columns:
@@ -75,7 +69,7 @@ def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Fi
             y=df[col],
             mode="lines",
             name=f"{col}",
-            line=dict(width=2, color=brand_green),
+            line=dict(width=2, color=BRAND_GREEN),
         )
     )
     fig.add_trace(
@@ -112,7 +106,7 @@ def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Fi
         )
     )
 
-    fig.update_layout(title=f"{col} – Rate Evolution", yaxis_title="Exchange Rate", **common_layout)
+    fig.update_layout(title=f"{col} – Rate Evolution", yaxis_title="Exchange Rate", **COMMON_LAYOUT)
     return fig
 
 
@@ -121,18 +115,12 @@ def plot_volatility(df: pd.DataFrame, pair: str = "EURUSD", window: int = 30) ->
     """
     Plot the rolling volatility of an Exchange Rate
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing 'date' and the target column.
-    pair : str, optional
-        Column name representing the series to calculate volatility for (default 'DEXUSEU').
-    window : int, optional
-        Rolling window size in days (default is 30).
+    Args:
+        df: DataFrame containing at least 'date' and the target column.
+        col: Column name of the exchange rate (e.g., "EURUSD").
+        ma_window: Window size for the moving average. Optional. Default is 30.
 
-    Returns
-    -------
-    go.Figure
+    Returns:
         Plotly figure object showing rolling volatility with max/min annotations.
     """
     if pair not in df.columns:
@@ -153,7 +141,7 @@ def plot_volatility(df: pd.DataFrame, pair: str = "EURUSD", window: int = 30) ->
             y=df["volatility"],
             mode="lines",
             name="Volatility (%)",
-            line=dict(color=brand_green, width=2),
+            line=dict(color=BRAND_GREEN, width=2),
         )
     )
 
@@ -182,7 +170,7 @@ def plot_volatility(df: pd.DataFrame, pair: str = "EURUSD", window: int = 30) ->
     )
 
     fig.update_layout(
-        title=f"Rolling Volatility ({pair})", yaxis_title="Volatility (%)", **common_layout
+        title=f"Rolling Volatility ({pair})", yaxis_title="Volatility (%)", **COMMON_LAYOUT
     )
     return fig
 
@@ -192,16 +180,11 @@ def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Fi
     """
     Plot the cumulative performance of a financial series over time.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing 'date' and the target column.
-    pair : str, optional
-        Column name representing the series to calculate cumulative performance (default 'DEXUSEU').
+    Args:
+        df: DataFrame containing 'date' and the target column.
+        pair: Column name representing the series to analyze. Optional. Default is "EURUSD".
 
-    Returns
-    -------
-    go.Figure
+    Returns:
         Plotly figure object showing cumulative performance with max/min annotations.
     """
     if pair not in df.columns:
@@ -225,7 +208,7 @@ def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Fi
             y=df["cumulative"] * 100,
             mode="lines",
             name=f"Cumulative Performance {pair}",
-            line=dict(width=2, color=brand_green),
+            line=dict(width=2, color=BRAND_GREEN),
         )
     )
     fig.add_hline(y=0, line_dash="dot", line_color="gray")
@@ -257,7 +240,7 @@ def plot_cumulative_performance(df: pd.DataFrame, pair: str = "EURUSD") -> go.Fi
     fig.update_layout(
         title=f"Cumulative Performance ({pair})",
         yaxis_title="Cumulative Return (%)",
-        **common_layout,
+        **COMMON_LAYOUT,
     )
     return fig
 
@@ -267,18 +250,12 @@ def plot_macro_group(df: pd.DataFrame, cols: list[str], title: str) -> go.Figure
     """
     Create an interactive chart for a group of macroeconomic indicators
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing the macroeconomic indicators
-    cols : list
-        List of indicators names to include in the plot
-    title : str
-        Title of the chart,  group of economic variables (ex : inflation)
+    Args:
+        df : DataFrame containing the macroeconomic indicators
+        cols : List of indicators names to include in the plot
+        title : Title of the chart,  group of economic variables (ex : inflation)
 
-    Returns
-    -------
-    go.Figure
+    Returns: 
         Plotly interactive line chart with multiple indicators, range selector, and styled layout.
     """
     # Ensure all columns exist
@@ -296,13 +273,13 @@ def plot_macro_group(df: pd.DataFrame, cols: list[str], title: str) -> go.Figure
                 y=df_plot[c],
                 mode="lines",
                 name=c,
-                line=dict(width=2, color=brand_green),
+                line=dict(width=2, color=BRAND_GREEN),
             )
         )
 
     fig.update_layout(
         title=title,
-        **common_layout,
+        **COMMON_LAYOUT,
         legend=dict(bgcolor="rgba(0,0,0,0)", bordercolor="gray", borderwidth=1),
     )
     return fig
@@ -320,20 +297,13 @@ def plot_stationary_spread(
     This function calculates the spread between US and EU 10Y yields, applies first differencing
     to make it stationary, and overlays a long-term moving average for visual trend analysis.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing at least 'date', US 10Y and EU 10Y yield columns.
-    us_col : str
-        Column name for US 10Y yields.
-    eu_col : str
-        Column name for EU 10Y yields.
-    ma_window : int
-        Rolling window size (in days) for the moving average.
+    Args:
+        df: DataFrame containing 'date' plus US and EU 10Y yield columns.
+        us_col: Column name for US 10Y yields. Optional. Default is "US_TY10".
+        eu_col: Column name for EU 10Y yields. Optional. Default is "EU_TY10".
+        ma_window: Rolling window size (in days) for the moving average. Optional. Default is 200.
 
-    Returns
-    -------
-    go.Figure
+    Returns:
         Plotly Figure object showing the stationary yield spread and its moving average.
     """
     if us_col not in df.columns or eu_col not in df.columns:
@@ -360,7 +330,7 @@ def plot_stationary_spread(
             y=df["diff_yield_10y_stationary"],
             mode="lines",
             name="Stationary diff_yield_10Y",
-            line=dict(width=1.5, color=brand_green),
+            line=dict(width=1.5, color=BRAND_GREEN),
         )
     )
 
@@ -384,5 +354,5 @@ def plot_stationary_spread(
     )
 
     # Layout
-    fig.update_layout(title="Stationary 10-Year Yield Spread (US - EU)", **common_layout)
+    fig.update_layout(title="Stationary 10-Year Yield Spread (US - EU)", **COMMON_LAYOUT)
     return fig

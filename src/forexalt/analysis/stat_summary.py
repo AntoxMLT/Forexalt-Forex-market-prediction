@@ -5,16 +5,13 @@ def calculate_drawdown(series: pd.Series) -> tuple[pd.Series, float]:
     """
     Compute the drawdown series (%) and the maximum drawdown value.
 
-    Parameters
-    ----------
-    series : pd.Series
-        Time series of price or index values.
+    Args:
+        series: Time series of price or index values.
 
-    Returns
-    -------
-    tuple[pd.Series, float]
-        - Drawdown series in percentage (%)
-        - Maximum drawdown value in percentage (%)
+    Returns:
+        A tuple containing:
+            - Drawdown series in percentage (%)
+            - Maximum drawdown value in percentage (%)
     """
     cummax = series.cummax()
     drawdown = (series - cummax) / cummax * 100
@@ -31,34 +28,28 @@ def analyze_variable(
     """
     Analyze a financial variable / rate  and return summary statistics.
 
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame containing at least a 'date' column and the target column.
-    col : str
-        Name of the variable/column to analyze.
-    window : int, optional
-        Number of days used for moving average and volatility calculations (default is 30).
-    visible_days : int, optional
-        Number of recent days to keep for analysis. If None, use all available data.
+    Args:
+        df: DataFrame containing at least 'date' and the variable column.
+        col: Column name of the indicator to analyze.
+        window: Window used for MA and volatility calculations.
+        visible_days: Restrict analysis to X most recent days.
 
-    Returns
-    -------
-    dict
-        A dictionary containing key financial metrics:
-        {
-            "Analyzed Variable": str,
-            "Highest Value": float,
-            "Date of Highest Value": str,
-            "Lowest Value": float,
-            "Date of Lowest Value": str,
-            "Current Moving Average": float,
-            "Recent Volatility (%)": float,
-            "Maximum Drawdown (%)": float,
-            "Total Change (%)": float,
-            "Window (days)": int,
-            "Visible Period (days)": int | str
-        }
+    Returns:
+        dict
+            A dictionary containing key financial metrics:
+            {
+                "Analyzed Variable": str,
+                "Highest Value": float,
+                "Date of Highest Value": str,
+                "Lowest Value": float,
+                "Date of Lowest Value": str,
+                "Current Moving Average": float,
+                "Recent Volatility (%)": float,
+                "Maximum Drawdown (%)": float,
+                "Total Change (%)": float,
+                "Window (days)": int,
+                "Visible Period (days)": int | str
+            }
 
     Raises
     ------
@@ -74,7 +65,6 @@ def analyze_variable(
 
     df = df.dropna(subset=[col])
 
-    # colonnes internes en snake_case (PEP 8)
     df["moving_average"] = df[col].rolling(window=window, min_periods=1).mean()
     df["volatility"] = df[col].pct_change().rolling(window).std() * 100
     df["drawdown"], max_drawdown = calculate_drawdown(df[col])
