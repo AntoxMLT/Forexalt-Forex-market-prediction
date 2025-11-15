@@ -5,7 +5,6 @@ description = "ForeXalt — Forex analytics and modeling"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 
-# Dépendances principales (plus larges : >= au lieu de ^, pas de borne haute)
 dependencies = [
   "pandas>=2.2.3",
   "numpy>=2.1",
@@ -32,17 +31,15 @@ forecast = [
   "arch>=6.0",
 ]
 
-# Scripts CLI (équivalent de [tool.poetry.scripts])
 [project.scripts]
-forexalt-app = "forexalt.interface.app:main"
+forexalt-app = "forexalt.main:main"
 forexalt-update = "forexalt.preprocessing.update_database:cli"
 
 [tool.uv.sources]
 forexalt = { path = "src/forexalt" }
 
-# Dépendances de dev pour uv
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
   "ruff>=0.6",
   "pytest>=8.3",
   "pytest-cov>=5.0",
@@ -51,7 +48,6 @@ dev-dependencies = [
   "pre-commit>=3.8",
 ]
 
-# Config Ruff conservée
 [tool.ruff]
 target-version = "py313"
 line-length = 100
@@ -60,7 +56,6 @@ line-length = 100
 select = ["E","F","I","UP","B"]
 ignore = ["E203","E266","E501"]
 
-# Système de build (pour que le projet 'src/forexalt' soit installable)
 [build-system]
 requires = ["uv_build>=0.9.9,<0.10.0"]
 build-backend = "uv_build"
