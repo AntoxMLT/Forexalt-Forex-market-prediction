@@ -26,11 +26,11 @@ cd forexalt
 
 Launch our app
 ```
-docker compose up
+ docker compose -f .devcontainer/docker-compose.yaml up --build app
 ```
 
-> This command builds the image, installs dependencies via **Poetry**,
-> and automatically runs your main script (`src/main.py`).
+> This command builds the image, installs dependencies via **UV**,
+> and automatically runs your main script (`src/forexalt/main.py`).
 
 To stop the app:
 
@@ -41,9 +41,9 @@ docker compose down
 
 ## Method 2 : by installing Python and Poetry manually
 
-1. Install **Python 3.11+**: From [Python.org](https://www.python.org/).
+1. Install **Python 3.13+**: From [Python.org](https://www.python.org/).
 
-2. Install **Poetry**: From [https://python-poetry.org](https://python-poetry.org/docs/#installation).
+2. Install **UV**: From [https://python-poetry.org](https://python-poetry.org/docs/#installation).
 
 
 3. Clone the Git repository to your local machine and move there:
@@ -56,8 +56,9 @@ cd forexalt
 4. Run our app (caution: first run installs dependencies and can take a while):
 
 ```bash
-poetry install
-poetry run python -m src.main
+uv sync
+uv run streamlit run src/forexalt/main.py
+
 ```
 
 ---

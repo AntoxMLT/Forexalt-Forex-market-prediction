@@ -1,11 +1,15 @@
 version: "3.9"
+
 services:
   app:
-    build: .
+    container_name: forexalt-app
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
     ports:
       - "8501:8501"
     volumes:
-      - ./:/app
+      - ..:/app
     environment:
       - STREAMLIT_SERVER_HEADLESS=true
       - STREAMLIT_BROWSER_GATHER_USAGE_STATS=true
