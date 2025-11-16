@@ -2,7 +2,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import pytest
 
-from forexalt.analysis.trend_plot import (
+from src.forexalt.analysis.trend_plot import (
     plot_cumulative_performance,
     plot_exchange_rate,
     plot_macro_group,

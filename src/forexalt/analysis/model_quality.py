@@ -1,71 +1,73 @@
 import matplotlib.pyplot as plt
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-import numpy as np
+from sklearn.metrics import (
+    mean_squared_error,
+    mean_absolute_error,
+    r2_score,
+    root_mean_squared_error,
+)
+
 
 BRAND_GREEN = "#007F5F"
 BACKGROUND = "#FFFFFF"
 
-def result_model(model, X_test, y_test, metric="R2"):
+def result_model(
+    model,
+    x_test,
+    y_test,
+    metric: str = "R2",
+) -> float:
     """
     Compute a regression performance metric for a trained model on test data.
 
-    Parameters
-    ----------
-    model : sklearn.base.BaseEstimator
-        Trained regression model with a `predict` method.
-    X_test : array-like or pandas.DataFrame
-        Test features.
-    y_test : array-like or pandas.Series
-        True target values for the test set.
-    metric : str, optional
-        The metric to compute. Must be one of:
-        "MSE" (Mean Squared Error),
-        "RMSE" (Root Mean Squared Error),
-        "MAE" (Mean Absolute Error),
-        "R2" (R-squared).
-        Default is "R2".
+    Args:
+        model : sklearn.base.BaseEstimator
+            Trained regression model with a `predict` method.
+        x_test : array-like or pandas.DataFrame
+            Test features.
+        y_test : array-like or pandas.Series
+            True target values for the test set.
+        metric : str, optional
+            The metric to compute. Must be one of:
+            "MSE" (Mean Squared Error),
+            "RMSE" (Root Mean Squared Error),
+            "MAE" (Mean Absolute Error),
+            "R2" (R-squared).
+            Default is "R2".
 
-    Returns
-    -------
-    float
+    Returns:
         The computed metric value.
 
-    Raises
-    ------
-    ValueError
-        If the specified metric is not recognized.
+    Raises:
+        ValueError : If the specified metric is not recognized.
     """
-    y_pred = model.predict(X_test)
+    y_pred = model.predict(x_test)
     metric = metric.upper()
 
-    if metric == "MSE":
-        return mean_squared_error(y_test, y_pred)
-    elif metric == "RMSE":
-        return mean_squared_error(y_test, y_pred, squared=False)
-    elif metric == "MAE":
-        return mean_absolute_error(y_test, y_pred)
-    elif metric == "R2":
-        return r2_score(y_test, y_pred)
-    else:
-        raise ValueError("Unknown metric. Choose from: 'MSE', 'RMSE', 'MAE', 'R2'.")
+    metrics = {
+        "MSE": lambda: mean_squared_error(y_test, y_pred),
+        "RMSE": lambda: root_mean_squared_error(y_test, y_pred),
+        "MAE": lambda: mean_absolute_error(y_test, y_pred),
+        "R2": lambda: r2_score(y_test, y_pred),
+    }
+
+    if metric not in metrics:
+        raise ValueError("Unknown metric. Choose 'MSE', 'RMSE', 'MAE', or 'R2'.")
+
+    return float(metrics[metric]())
 
 
-def visualize_model_results(model_results, metric_name="R2"):
-    """
-    Display a bar chart comparing regression model performance.
+def visualize_model_results(
+    model_results: dict[str, float],
+    metric_name: str = "R2",
+) -> None:
+    """Display a bar chart comparing regression model performance.
 
-    Parameters
-    ----------
-    model_results : dict
-        Dictionary mapping model names (str) to their evaluation scores (float).
-    metric_name : str, optional
-        Name of the metric displayed on the y-axis and in the chart title.
-        Default is "R2".
+    Args:
+        model_results : Dictionary mapping model names (str) to their evaluation scores (float).
+        metric_name : Name of the metric displayed on the y-axis and in the chart title. Optional. Defaults to "R2".
 
-    Returns
-    -------
-    None
-        Displays a matplotlib bar plot.
+    Returns:
+        None. Displays a matplotlib bar plot.
     """
     plt.figure(figsize=(8, 5), facecolor=BACKGROUND)
     ax = plt.gca()

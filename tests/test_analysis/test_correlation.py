@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 
-from forexalt.analysis.correlation import (
+from src.forexalt.analysis.correlation import (
     heatmap_correlation_exchange_rates,
     heatmap_correlation_exchange_vs_indicators,
 )

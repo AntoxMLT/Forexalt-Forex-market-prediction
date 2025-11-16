@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from forexalt.analysis.stat_summary import analyze_variable, calculate_drawdown
+from src.forexalt.analysis.stat_summary import analyze_variable, calculate_drawdown
 
 
 @pytest.fixture
