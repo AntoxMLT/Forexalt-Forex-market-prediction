@@ -2,7 +2,7 @@ import pytest
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.forexalt.analysis.model_quality import (
+from forexalt.analysis.model_quality import (
     result_model,
     visualize_model_results,
 )

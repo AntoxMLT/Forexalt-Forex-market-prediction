@@ -63,6 +63,9 @@ def analyze_variable(
         cutoff_date = pd.Timestamp.today() - pd.Timedelta(days=visible_days)
         df = df[df["date"] >= cutoff_date]
 
+    if df.empty:
+        raise ValueError("No data available after applying visible_days filter.")
+    
     df = df.dropna(subset=[col])
 
     df["moving_average"] = df[col].rolling(window=window, min_periods=1).mean()

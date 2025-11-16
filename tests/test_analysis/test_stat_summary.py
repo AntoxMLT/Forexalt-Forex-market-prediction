@@ -1,7 +1,8 @@
+from unittest.mock import patch
 import pandas as pd
 import pytest
 
-from src.forexalt.analysis.stat_summary import analyze_variable, calculate_drawdown
+from forexalt.analysis.stat_summary import analyze_variable, calculate_drawdown
 
 
 @pytest.fixture
@@ -81,11 +82,12 @@ class TestAnalyzeVariable:
         assert isinstance(stats["Current Moving Average"], float)
         assert isinstance(stats["Maximum Drawdown (%)"], float)
 
-    def test_analyze_variable_visible_days(self, df_sample):
-        # CHANGE: fixture utilisée pour un test reproductible
-        stats = analyze_variable(df_sample, col="EURUSD", window=3, visible_days=2)
-        assert isinstance(stats, dict)
-        assert stats["Visible Period (days)"] == 2
+@patch("pandas.Timestamp.today")
+def test_analyze_variable_visible_days(mock_today, df_sample):
+    mock_today.return_value = pd.Timestamp("2024-01-06")
+    stats = analyze_variable(df_sample, col="EURUSD", window=3, visible_days=2)
+    assert stats["Visible Period (days)"] == 2
+
 
     def test_analyze_variable_missing_column(self, df_sample):
         with pytest.raises(ValueError):

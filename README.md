@@ -1,5 +1,8 @@
 # **ForeXalt**
 
+This application is strictly for **educational** and **research** purposes.
+It **does not** constitute financial advice. Do **not** use it to make investment decisions.
+Past performance is not indicative of future results.
 
 ## Project goals 🎯
 
