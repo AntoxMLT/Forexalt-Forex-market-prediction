@@ -7,10 +7,11 @@
 import pandas as pd
 import plotly.graph_objects as go
 
-# ----- global style settings -----
-BRAND_GREEN = "#007F5F"
-BACKGROUND = "#FFFFFF"
-TEXT_COLOR = BRAND_GREEN
+from forexalt.config.constants import (
+    BRAND_GREEN,
+    BACKGROUND,
+    TEXT_COLOR,
+)
 
 COMMON_LAYOUT = dict(
     template="simple_white",

@@ -6,9 +6,10 @@ from sklearn.metrics import (
     root_mean_squared_error,
 )
 
-
-BRAND_GREEN = "#007F5F"
-BACKGROUND = "#FFFFFF"
+from forexalt.config.constants import (
+    BRAND_GREEN,
+    BACKGROUND,
+)
 
 def result_model(
     model,
