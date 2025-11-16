@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
-from data_ingestion import fred_pipeline as mod
+from forexalt.data_ingestion import fred_pipeline as mod
 
 
 class _FakeResp:

@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from data_ingestion import eurostat_pipeline as mod
+from forexalt.data_ingestion import eurostat_pipeline as mod
 
 
 def _gz_bytes(text: bytes) -> bytes:
