@@ -21,7 +21,7 @@ def render_rates(df: pd.DataFrame) -> None:
     """
     st.markdown(
         '<div class="fx-hero"><h1>📊 Exchange Rate (EUR/USD)</h1>'
-        '<p>Explore the price of 1 EUR in US dollars with moving averages and markers.</p>',
+        "<p>Explore the price of 1 EUR in US dollars with moving averages and markers.</p>",
         unsafe_allow_html=True,
     )
 
