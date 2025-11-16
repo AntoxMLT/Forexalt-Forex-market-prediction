@@ -1,11 +1,13 @@
 import base64
+from collections.abc import Callable
 from pathlib import Path
 from textwrap import dedent
-from typing import Tuple, Any, Callable
+from typing import Any
 
 import streamlit as st
 
-def _file_to_b64(path: str) -> Tuple[str, str]:
+
+def _file_to_b64(path: str) -> tuple[str, str]:
     """
     Read a file and return its base64-encoded content and MIME type.
 
@@ -63,13 +65,10 @@ def show_toast_loader(
 
     if b64 and mime.startswith("video/"):
         media = (
-            f'<video autoplay muted loop playsinline '
-            f'src="data:{mime};base64,{b64}"></video>'
+            f"<video autoplay muted loop playsinline " f'src="data:{mime};base64,{b64}"></video>'
         )
     elif b64 and mime == "image/gif":
-        media = (
-            f'<img class="fx-img" src="data:{mime};base64,{b64}" alt="loading" />'
-        )
+        media = f'<img class="fx-img" src="data:{mime};base64,{b64}" alt="loading" />'
     else:
         media = '<div class="fx-dot"></div>'
 

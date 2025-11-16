@@ -1,5 +1,5 @@
-from pathlib import Path
 import pickle
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -9,7 +9,8 @@ import streamlit as st
 from forexalt.interface.toast import run_with_toast
 from forexalt.models.linear_model import prepare_monthly_data
 
-MODEL_PATH = (Path(__file__).resolve().parents[2]/ "models" / "linear_model.pkl")
+MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "linear_model.pkl"
+
 
 @st.cache_resource(show_spinner=False)
 def _load_pipeline():
@@ -64,7 +65,7 @@ def render_prediction(df: pd.DataFrame) -> None:
     """
     st.markdown(
         '<div class="fx-hero"><h1>📈 Prediction</h1>'
-        '<p>Predict the next EUR/USD level from monthly features.</p>',
+        "<p>Predict the next EUR/USD level from monthly features.</p>",
         unsafe_allow_html=True,
     )
 
@@ -129,10 +130,7 @@ def render_prediction(df: pd.DataFrame) -> None:
             message="Running prediction…",
         )
 
-        st.success(
-            f"Predicted EUR/USD at t+1: **{p_t1:.5f}**  "
-            f"(Δ ≈ {r_hat*100:.2f}% vs last)"
-        )
+        st.success(f"Predicted EUR/USD at t+1: **{p_t1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last)")
 
         lookback = min(200, len(df))
         hist_x = df["date"].iloc[-lookback:]

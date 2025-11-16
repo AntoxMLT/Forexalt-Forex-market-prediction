@@ -5,10 +5,9 @@ from textwrap import dedent
 import pandas as pd
 import streamlit as st
 
+from forexalt.interface.data_loader import load_model_data
 from forexalt.interface.toast import run_with_toast
 from forexalt.preprocessing.update_database import update_database
-from forexalt.interface.data_loader import load_model_data
-
 
 LOGO_PATH = Path("src/forexalt/interface/assets/logo.png")
 
@@ -26,12 +25,9 @@ def _fmt_date(d: pd.Timestamp | None) -> str:
 def _logo_html() -> str:
     """Return the logo <img> tag for the hero, or a fallback emoji."""
     if not LOGO_PATH.exists():
-        return "🏠" 
+        return "🏠"
     b64 = base64.b64encode(LOGO_PATH.read_bytes()).decode()
-    return (
-        f"<img src='data:image/png;base64,{b64}' "
-        f"class='fx-logo' alt='ForeXalt logo' />"
-    )
+    return f"<img src='data:image/png;base64,{b64}' " f"class='fx-logo' alt='ForeXalt logo' />"
 
 
 def run_update_database() -> None:
@@ -58,7 +54,7 @@ def render_home(df: pd.DataFrame) -> None:
     last_date = pd.to_datetime(df["date"].max()) if not df.empty else None
     st.markdown(
         f'<div class="fx-ribbon"><span class="fx-dot-ok"></span>'
-        f'<strong>Data status:</strong>&nbsp;FX rates & macro data up to date'
+        f"<strong>Data status:</strong>&nbsp;FX rates & macro data up to date"
         f' &nbsp; <span class="fx-chip">Last data: {_fmt_date(last_date)}</span>'
         f' <span class="fx-chip">Pages: Home · Rates · Prediction</span></div>',
         unsafe_allow_html=True,
@@ -74,14 +70,13 @@ def render_home(df: pd.DataFrame) -> None:
             <div class="fx-hero-logo-wrapper">
               {logo_html}
             </div>
-            
+
           </div>
         </div>
         """
         ),
         unsafe_allow_html=True,
     )
-
 
     obs = len(df) if not df.empty else 0
     dmin = _fmt_date(pd.to_datetime(df["date"].min()) if not df.empty else None)
@@ -114,8 +109,10 @@ def render_home(df: pd.DataFrame) -> None:
 
     with st.expander("Data preview — last 3 months", expanded=False):
         if not df.empty:
-            st.dataframe( df.sort_values("date", ascending=False).head(90),
-            use_container_width=True,)
+            st.dataframe(
+                df.sort_values("date", ascending=False).head(90),
+                use_container_width=True,
+            )
 
         else:
             st.info("No data available.")
@@ -123,8 +120,7 @@ def render_home(df: pd.DataFrame) -> None:
     st.markdown('<div id="update-db"></div>', unsafe_allow_html=True)
     st.markdown("### Manual Database Update")
     st.caption(
-        "Fetch new data (FRED & Eurostat), rebuild merged datasets, "
-        "and refresh processed files."
+        "Fetch new data (FRED & Eurostat), rebuild merged datasets, " "and refresh processed files."
     )
     if st.button("Update Database", type="primary", use_container_width=True):
         run_update_database()

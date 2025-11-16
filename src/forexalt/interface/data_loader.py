@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+
 @st.cache_data(show_spinner=False)
 def load_model_data() -> pd.DataFrame:
     """Load the main CSV used by the app."""
@@ -14,8 +15,4 @@ def load_model_data() -> pd.DataFrame:
         return pd.DataFrame()
 
     df["date"] = pd.to_datetime(df["date"], errors="coerce")
-    return (
-        df.dropna(subset=["date"])
-        .sort_values("date")
-        .reset_index(drop=True)
-    )
+    return df.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)

@@ -1,7 +1,6 @@
 # src/forexalt/interface/style.py
 
 from textwrap import dedent
-from typing import List, Dict
 
 import streamlit as st
 
@@ -369,7 +368,7 @@ def _qp_get(name: str, default: str) -> str:
         return st.experimental_get_query_params().get(name, [default])[0]
 
 
-def render_left_rail(items: List[Dict], active: str) -> None:
+def render_left_rail(items: list[dict], active: str) -> None:
     """Render the left navigation rail."""
     ok_flag = st.session_state.get("accepted_disclaimer") or _qp_get("ok", "")
     qs_ok = "&ok=1" if ok_flag else ""

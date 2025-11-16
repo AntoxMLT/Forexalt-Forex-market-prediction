@@ -8,6 +8,7 @@ It **does not** constitute financial advice. Do **not** use it to make investmen
 Past performance is not indicative of future results.
 """
 
+
 def show_disclaimer_once() -> None:
     """
     Display the disclaimer only once (persisted via the ?ok=1 query parameter).
