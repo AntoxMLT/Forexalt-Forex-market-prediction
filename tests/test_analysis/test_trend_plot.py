@@ -10,10 +10,10 @@ from forexalt.analysis.trend_plot import (
     plot_volatility,
 )
 
-
 # ---------------------------------------------------------
 # Fixtures: small reproducible DataFrames for all tests
 # ---------------------------------------------------------
+
 
 @pytest.fixture
 def df_fx():
@@ -34,6 +34,7 @@ def df_fx():
 # ---------------------------------------------------------
 # Exchange rate plot
 # ---------------------------------------------------------
+
 
 class TestPlotExchangeRate:
     """
@@ -63,6 +64,7 @@ class TestPlotExchangeRate:
 # Volatility plot
 # ---------------------------------------------------------
 
+
 class TestPlotVolatility:
     """
     Unit tests for plot_volatility.
@@ -90,6 +92,7 @@ class TestPlotVolatility:
 # ---------------------------------------------------------
 # Cumulative performance plot
 # ---------------------------------------------------------
+
 
 class TestPlotCumulativePerformance:
     """
@@ -119,6 +122,7 @@ class TestPlotCumulativePerformance:
 # Macro group plot
 # ---------------------------------------------------------
 
+
 class TestPlotMacroGroup:
     """
     Unit tests for plot_macro_group.
@@ -146,6 +150,7 @@ class TestPlotMacroGroup:
 # ---------------------------------------------------------
 # Stationary spread plot
 # ---------------------------------------------------------
+
 
 class TestPlotStationarySpread:
     """

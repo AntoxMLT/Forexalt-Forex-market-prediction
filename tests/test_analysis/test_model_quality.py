@@ -1,6 +1,6 @@
-import pytest
 import matplotlib.pyplot as plt
 import numpy as np
+import pytest
 
 from forexalt.analysis.model_quality import (
     result_model,
@@ -13,6 +13,7 @@ from forexalt.analysis.model_quality import (
 # ---------------------------------------------------------------------
 class DummyModel:
     """Simple fake regression model with a .predict method."""
+
     def predict(self, x_test):
         return np.array(x_test) * 2  # deterministic transformation
 

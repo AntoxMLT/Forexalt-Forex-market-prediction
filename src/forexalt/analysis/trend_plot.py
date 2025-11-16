@@ -8,8 +8,8 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from forexalt.config.constants import (
-    BRAND_GREEN,
     BACKGROUND,
+    BRAND_GREEN,
     TEXT_COLOR,
 )
 
@@ -48,7 +48,7 @@ def plot_exchange_rate(df: pd.DataFrame, col: str, ma_window: int = 30) -> go.Fi
         col: Column name of the exchange rate (e.g., "EURUSD").
         ma_window: Window size for the moving average. Optional. Default is 30.
 
-    Returns: 
+    Returns:
         Plotly figure object with the exchange rate and moving average, including max/min annotations.
     """
     if col not in df.columns:
@@ -256,7 +256,7 @@ def plot_macro_group(df: pd.DataFrame, cols: list[str], title: str) -> go.Figure
         cols : List of indicators names to include in the plot
         title : Title of the chart,  group of economic variables (ex : inflation)
 
-    Returns: 
+    Returns:
         Plotly interactive line chart with multiple indicators, range selector, and styled layout.
     """
     # Ensure all columns exist

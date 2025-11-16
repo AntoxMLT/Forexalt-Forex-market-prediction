@@ -1,5 +1,6 @@
 import pandas as pd
 import pytest
+
 from preprocessing import fred_merged as fm
 
 

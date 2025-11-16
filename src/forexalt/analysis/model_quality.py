@@ -1,15 +1,16 @@
 import matplotlib.pyplot as plt
 from sklearn.metrics import (
-    mean_squared_error,
     mean_absolute_error,
+    mean_squared_error,
     r2_score,
     root_mean_squared_error,
 )
 
 from forexalt.config.constants import (
-    BRAND_GREEN,
     BACKGROUND,
+    BRAND_GREEN,
 )
+
 
 def result_model(
     model,
@@ -81,8 +82,15 @@ def visualize_model_results(
 
     for bar in bars:
         height = bar.get_height()
-        plt.text(bar.get_x() + bar.get_width() / 2, height + 0.005,
-                 f"{height:.3f}", ha="center", va="bottom", fontsize=10, color="black")
+        plt.text(
+            bar.get_x() + bar.get_width() / 2,
+            height + 0.005,
+            f"{height:.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=10,
+            color="black",
+        )
 
     plt.title(f"Model Comparison ({metric_name})", fontsize=14, color="black", pad=15)
     plt.ylabel(metric_name, fontsize=12, color="black")
@@ -91,4 +99,3 @@ def visualize_model_results(
     plt.grid(axis="y", linestyle="--", alpha=0.4)
     plt.tight_layout()
     plt.show()
-

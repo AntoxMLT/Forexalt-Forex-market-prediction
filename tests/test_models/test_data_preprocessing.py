@@ -1,8 +1,9 @@
 import numpy as np
 import pandas as pd
 import pytest
-from models.feature_selection import process_feature
 from pandas.testing import assert_frame_equal
+
+from models.feature_selection import process_feature
 
 
 def test_process_feature():

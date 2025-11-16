@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
+
 from forexalt.data_ingestion import eurostat_pipeline as mod
 
 
