@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+
 COPY pyproject.toml uv.lock* ./
 
 RUN python -m pip install --upgrade pip
@@ -21,4 +22,4 @@ ENV PATH="/app/.venv/bin:${PATH}"
 
 EXPOSE 8501
 
-CMD ["bash", "-c", "uv run streamlit run src/forexalt/main.py --server.port=8501 --server.address=0.0.0.0"]
+CMD ["bash", "-c", "uv run streamlit run src/forexalt/main.py --server.port=8501"]
