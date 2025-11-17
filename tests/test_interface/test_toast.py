@@ -1,5 +1,5 @@
-import pytest
 import base64
+
 from forexalt.interface.toast import _file_to_b64
 
 

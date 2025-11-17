@@ -1,16 +1,16 @@
-import sys
-from pathlib import Path
-import pytest
-import types
 import importlib
+import sys
+import types
+from pathlib import Path
 
-
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
 
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+
 
 @pytest.fixture
 def fake_streamlit(monkeypatch):
@@ -32,6 +32,7 @@ def fake_streamlit(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "streamlit", fake_st)
     import forexalt.interface.routing as routing
+
     importlib.reload(routing)
 
     return fake_st

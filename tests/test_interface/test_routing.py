@@ -1,4 +1,3 @@
-import pytest
 from forexalt.interface.routing import qp_get, qp_update
 
 

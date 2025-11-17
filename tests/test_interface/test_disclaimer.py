@@ -1,4 +1,5 @@
 import pytest
+
 from forexalt.interface.disclaimer import show_disclaimer_once
 
 
