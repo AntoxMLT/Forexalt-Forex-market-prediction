@@ -4,9 +4,9 @@
 # for the ForeXalt project.
 # ============================================================
 
+import logging
 import subprocess
 import sys
-import logging
 from pathlib import Path
 
 import pandas as pd
@@ -29,6 +29,7 @@ PIPELINE_STEPS: list[list[str]] = [
     [sys.executable, "-m", "forexalt.preprocessing.euro_fred_merged"],
 ]
 
+
 def run_step(command: list[str]) -> None:
     """
     Run one silent pipeline step with subprocess.
@@ -46,6 +47,7 @@ def run_step(command: list[str]) -> None:
         stderr=subprocess.DEVNULL,
     )
 
+
 # Main update routine
 def update_database() -> pd.DataFrame:
     """
@@ -55,7 +57,7 @@ def update_database() -> pd.DataFrame:
     Returns:
         pd.DataFrame: Final unified macroeconomic dataset.
     """
-  # 1) Run all pipeline ingestion + merge steps
+    # 1) Run all pipeline ingestion + merge steps
     for cmd in PIPELINE_STEPS:
         try:
             run_step(cmd)
@@ -68,7 +70,7 @@ def update_database() -> pd.DataFrame:
     if not merged_path.exists():
         logger.error("Merged final dataset missing: %s", merged_path)
         return pd.DataFrame()
-    
+
     logger.info("Merged dataset detected: %s", merged_path)
 
     # 3) Build the final dataset for the forecasting model
@@ -116,6 +118,7 @@ def update_database() -> pd.DataFrame:
     )
 
     return df_final
+
 
 # CLI entry point
 def cli() -> None:

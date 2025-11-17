@@ -1,6 +1,6 @@
 import subprocess
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -43,7 +43,6 @@ def test_update_database_success(tmp_path: Path):
     - Returned DataFrame is passed through
     """
     with patch("subprocess.run") as mock_run:
-
         # Create mock euro_fred_final.csv
         merged_file = tmp_path / "euro_fred_final.csv"
         merged_file.write_text("date,value\n2020-01-01,1.0")
@@ -51,17 +50,20 @@ def test_update_database_success(tmp_path: Path):
         # Mock build_data return value
         mock_df = pd.DataFrame({"A": [1, 2]})
 
-        with patch(
-            "forexalt.preprocessing.update_database.DATA_PROCESSED",
-            tmp_path,
-        ), patch(
-            "forexalt.preprocessing.update_database.DATA_RAW",
-            tmp_path,
-        ), patch(
-            "forexalt.preprocessing.update_database.build_data",
-            return_value=mock_df,
-        ) as mock_build:
-
+        with (
+            patch(
+                "forexalt.preprocessing.update_database.DATA_PROCESSED",
+                tmp_path,
+            ),
+            patch(
+                "forexalt.preprocessing.update_database.DATA_RAW",
+                tmp_path,
+            ),
+            patch(
+                "forexalt.preprocessing.update_database.build_data",
+                return_value=mock_df,
+            ) as mock_build,
+        ):
             result = upd.update_database()
 
             assert isinstance(result, pd.DataFrame)
@@ -76,12 +78,15 @@ def test_update_database_missing_final_file(tmp_path: Path):
     if euro_fred_final.csv does not exist.
     """
     with patch("subprocess.run"):
-        with patch(
-            "forexalt.preprocessing.update_database.DATA_PROCESSED",
-            tmp_path,
-        ), patch(
-            "forexalt.preprocessing.update_database.DATA_RAW",
-            tmp_path,
+        with (
+            patch(
+                "forexalt.preprocessing.update_database.DATA_PROCESSED",
+                tmp_path,
+            ),
+            patch(
+                "forexalt.preprocessing.update_database.DATA_RAW",
+                tmp_path,
+            ),
         ):
             result = upd.update_database()
             assert isinstance(result, pd.DataFrame)
@@ -107,8 +112,6 @@ def test_update_database_pipeline_failure(tmp_path: Path):
 # ---------------------------------------------------------
 def test_cli_calls_update_database():
     """CLI should invoke update_database()."""
-    with patch(
-        "forexalt.preprocessing.update_database.update_database"
-    ) as mock_update:
+    with patch("forexalt.preprocessing.update_database.update_database") as mock_update:
         upd.cli()
         mock_update.assert_called_once()

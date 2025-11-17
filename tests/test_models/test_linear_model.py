@@ -1,10 +1,11 @@
-import pandas as pd
-import numpy as np
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
 from forexalt.models.linear_model import (
-    prepare_monthly_data,
     build_model_pipeline,
+    prepare_monthly_data,
 )
 
 

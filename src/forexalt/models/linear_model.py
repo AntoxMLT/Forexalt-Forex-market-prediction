@@ -26,6 +26,7 @@ logging.basicConfig(
 
 # ---- 1. DATA PREPARATION ----
 
+
 def prepare_monthly_data(df_raw: pd.DataFrame) -> pd.DataFrame:
     """Aggregate raw daily data into a monthly DataFrame with lagged features.
 
@@ -85,7 +86,9 @@ def prepare_monthly_data(df_raw: pd.DataFrame) -> pd.DataFrame:
     logger.info("Monthly dataset ready with %d observations.", len(df_monthly))
     return df_monthly
 
+
 # ---- 2. MODELING PIPELINE ----
+
 
 def build_model_pipeline(
     df_raw: pd.DataFrame,
@@ -162,7 +165,7 @@ def build_model_pipeline(
     )
 
     model_pipeline.X_columns_ = features_final
-    
+
     # Step 6: Train model
     logger.info("Training regression model...")
     model_pipeline.fit(X_train, y_train)
@@ -173,7 +176,9 @@ def build_model_pipeline(
     logger.info("Out-of-sample R² = %.4f", r2)
 
     final_model = model_pipeline.named_steps["regressor"]
-    logger.info("Standardized coefficients:\n%s", pd.Series(final_model.coef_, index=features_final))
+    logger.info(
+        "Standardized coefficients:\n%s", pd.Series(final_model.coef_, index=features_final)
+    )
 
     # Step 8: Save model to file
     SCRIPT_DIR = Path(__file__).parent
