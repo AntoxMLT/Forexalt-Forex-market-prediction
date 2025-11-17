@@ -9,10 +9,13 @@ import logging
 import pickle
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
+
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from statsmodels.tsa.stattools import adfuller
@@ -173,7 +176,13 @@ def build_model_pipeline(
     # Step 7: Evaluate performance
     predictions = model_pipeline.predict(X_test)
     r2 = r2_score(y_test, predictions)
+    mae = mean_absolute_error(y_test, predictions)
+    rmse = np.sqrt(mean_squared_error(y_test, predictions))
+
+    logger.info("Model Performance on Test Set:")
     logger.info("Out-of-sample R² = %.4f", r2)
+    logger.info("Out-of-sample MAE = %.6f", mae)
+    logger.info("Out-of-sample RMSE = %.6f", rmse)
 
     final_model = model_pipeline.named_steps["regressor"]
     logger.info(
