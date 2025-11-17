@@ -1,7 +1,6 @@
 import pandas as pd
 import pytest
-
-from preprocessing import fred_merged as fm
+from forexalt.preprocessing import fred_merged as fm
 
 
 def test_col_name_from():

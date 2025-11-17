@@ -3,8 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-
-from preprocessing import eurostat_merged as em
+from forexalt.preprocessing import eurostat_merged as em
 
 
 def _write_tsv(tmp_path: Path, name: str, content: str) -> Path:
