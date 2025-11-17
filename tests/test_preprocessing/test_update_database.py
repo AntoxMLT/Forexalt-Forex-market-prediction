@@ -28,7 +28,7 @@ def test_run_step_raises_on_failure():
         except subprocess.CalledProcessError:
             assert True
         else:
-            assert False, "run_step() should raise CalledProcessError"
+            raise AssertionError("run_step() should raise CalledProcessError")
 
 
 # ---------------------------------------------------------
@@ -104,7 +104,7 @@ def test_update_database_pipeline_failure(tmp_path: Path):
         except subprocess.CalledProcessError:
             assert True
         else:
-            assert False, "update_database() should raise if a pipeline step fails."
+            raise AssertionError("update_database() should raise if a pipeline step fails.")
 
 
 # ---------------------------------------------------------
