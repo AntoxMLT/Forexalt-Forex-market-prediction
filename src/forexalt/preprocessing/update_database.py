@@ -1,17 +1,26 @@
 # ============================================================
 # Update the full macroeconomic database (FRED + Eurostat)
 # and rebuild the merged datasets + final model dataset
-# for the ForeXalt project.  (silent version)
+# for the ForeXalt project.
 # ============================================================
 
 import subprocess
 import sys
+import logging
+from pathlib import Path
 
 import pandas as pd
 
 from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
 from forexalt.preprocessing.data_preprocessing import build_data
 
+logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+
+# Pipeline steps
 PIPELINE_STEPS: list[list[str]] = [
     [sys.executable, "-m", "forexalt.data_ingestion.fred_pipeline"],
     [sys.executable, "-m", "forexalt.data_ingestion.eurostat_pipeline"],
@@ -20,9 +29,16 @@ PIPELINE_STEPS: list[list[str]] = [
     [sys.executable, "-m", "forexalt.preprocessing.euro_fred_merged"],
 ]
 
-
 def run_step(command: list[str]) -> None:
-    """Run one pipeline step with no console output."""
+    """
+    Run one silent pipeline step with subprocess.
+
+    Args:
+        command (list[str]): Command to run via subprocess.
+
+    Raises:
+        subprocess.CalledProcessError: If the step fails.
+    """
     subprocess.run(
         command,
         check=True,
@@ -30,22 +46,32 @@ def run_step(command: list[str]) -> None:
         stderr=subprocess.DEVNULL,
     )
 
-
+# Main update routine
 def update_database() -> pd.DataFrame:
     """
-    Full database update: fetch, merge, and rebuild final model dataset.
-    Returns the final model DataFrame.  (silent)
+    Run all ingestion + preprocessing pipelines and rebuild the
+    final merged macroeconomic dataset for the forecasting model.
+
+    Returns:
+        pd.DataFrame: Final unified macroeconomic dataset.
     """
-    # 1) lancer toutes les étapes de pipeline
+  # 1) Run all pipeline ingestion + merge steps
     for cmd in PIPELINE_STEPS:
-        run_step(cmd)
+        try:
+            run_step(cmd)
+        except subprocess.CalledProcessError as exc:
+            logger.error("Pipeline step failed: %s", " ".join(cmd))
+            raise exc
 
-    # 2) vérifier que le merge final existe
-    merged_path = DATA_PROCESSED / "euro_fred_final.csv"
+    # 2) Ensure the final merged dataset exists
+    merged_path: Path = DATA_PROCESSED / "euro_fred_final.csv"
     if not merged_path.exists():
+        logger.error("Merged final dataset missing: %s", merged_path)
         return pd.DataFrame()
+    
+    logger.info("Merged dataset detected: %s", merged_path)
 
-    # 3) construire le dataset final pour le modèle
+    # 3) Build the final dataset for the forecasting model
     MASTER_VARIABLE_NAME = "EURUSD"
 
     FILE_MAPPING = {
@@ -61,7 +87,7 @@ def update_database() -> pd.DataFrame:
         "EU_TY10": "irt_lt_mcby_m",
     }
 
-    VARIABLES_VOULUES = [
+    VARIABLES_REQUIRED = [
         "EURUSD",
         "fed_ir",
         "US_CPI",
@@ -71,19 +97,27 @@ def update_database() -> pd.DataFrame:
         "EU_TY10",
     ]
 
+    logger.info("Building final model dataset...")
+
     df_final = build_data(
         data_dir=DATA_RAW,
         processed_dir=DATA_PROCESSED,
         master_variable_name=MASTER_VARIABLE_NAME,
         file_mapping=FILE_MAPPING,
         processed_col_mapping=PROCESSED_COL_MAPPING,
-        variables_voulues=VARIABLES_VOULUES,
-        verbose=False,
+        variables_voulues=VARIABLES_REQUIRED,
+        verbose=False,  # silent by default
+    )
+
+    logger.info(
+        "Final dataset built successfully (%d rows, %d columns).",
+        len(df_final),
+        len(df_final.columns),
     )
 
     return df_final
 
-
+# CLI entry point
 def cli() -> None:
     """Entry point for CLI (forexalt-update)."""
     _ = update_database()
