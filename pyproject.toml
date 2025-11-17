@@ -24,7 +24,6 @@ dependencies = [
   "fastparquet>=2024.5",
 ]
 
-# Extras (équivalent de [tool.poetry.extras])
 [project.optional-dependencies]
 forecast = [
   "prophet>=1.2",

@@ -8,20 +8,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Copy dependency files first (uv.lock optionnel)
 COPY pyproject.toml uv.lock* ./
 
 RUN python -m pip install --upgrade pip
 RUN pip install --no-cache-dir uv
 
-# Installe les dépendances du projet (avec dev deps pour le devcontainer)
 RUN uv sync --frozen --no-install-project
 
-
-# Copie du code source
 COPY . .
 
-# On met la venv dans le PATH pour le confort en shell
 ENV PATH="/app/.venv/bin:${PATH}"
 
 EXPOSE 8501
