@@ -14,4 +14,3 @@ DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
 # Ensure the folders exist
 DATA_RAW.mkdir(parents=True, exist_ok=True)
 DATA_PROCESSED.mkdir(parents=True, exist_ok=True)
-

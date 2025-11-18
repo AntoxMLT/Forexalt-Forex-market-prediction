@@ -10,19 +10,18 @@ import os
 import re
 from functools import reduce
 from pathlib import Path
-from typing import Optional
 
 import pandas as pd
 
-from forexalt.config.paths import DATA_RAW, DATA_PROCESSED
 from forexalt.config.constants import (
+    ENV_EUROSTAT_FILES,
+    ENV_EUROSTAT_OUT,
+    ENV_EUROSTAT_RAW_DIR,
     EUROSTAT_MERGE_DEFAULT_FILES,
     EUROSTAT_MERGE_OUT_NAME,
     EUROSTAT_MERGE_PREFERRED_GEOS,
-    ENV_EUROSTAT_RAW_DIR,
-    ENV_EUROSTAT_OUT,
-    ENV_EUROSTAT_FILES,
 )
+from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
 
 logger = logging.getLogger("eurostat_merge")
 
@@ -35,6 +34,7 @@ FILES: list[str] = list(EUROSTAT_MERGE_DEFAULT_FILES)
 
 # Helpers
 
+
 def col_name_from(path: str) -> str:
     """Return the base column name extracted from a TSV filename."""
     fname = path.replace("\\", "/").split("/")[-1]
@@ -43,7 +43,7 @@ def col_name_from(path: str) -> str:
     return fname
 
 
-def parse_date_label(label: str) -> Optional[str]:
+def parse_date_label(label: str) -> str | None:
     """Normalize Eurostat date labels to ISO formats (YYYY, YYYY-MM, YYYY-MM-DD)."""
     s = label.strip()
 
@@ -70,7 +70,7 @@ def parse_date_label(label: str) -> Optional[str]:
     return None
 
 
-def clean_value(raw: str) -> Optional[float]:
+def clean_value(raw: str) -> float | None:
     """Convert Eurostat raw values to floats, ignoring ':' placeholders."""
     if raw is None:
         return None
@@ -82,7 +82,7 @@ def clean_value(raw: str) -> Optional[float]:
     return pd.to_numeric(token, errors="coerce")
 
 
-def select_geo_row(df: pd.DataFrame, time_cols: list[str]) -> Optional[pd.Series]:
+def select_geo_row(df: pd.DataFrame, time_cols: list[str]) -> pd.Series | None:
     """Return a single row matching preferred geos, or best non-empty row."""
     key_col = df.columns[0]
 
@@ -112,6 +112,7 @@ def select_geo_row(df: pd.DataFrame, time_cols: list[str]) -> Optional[pd.Series
 
 # Core reading logic
 
+
 def read_series_tsv(tsv_name: str) -> pd.DataFrame:
     """Load and normalize a Eurostat TSV file into a daily time series."""
     path = RAW_DIR / tsv_name
@@ -128,14 +129,11 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
         logger.warning("Malformed TSV (skipped): %s", tsv_name)
         return pd.DataFrame(columns=["date", col])
 
-    key_col = df.columns[0]
-
     # Identify columns containing time labels
     time_cols = [
         c
         for c in df.columns[1:]
-        if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?|Q[1-4]|M\d{2})", c)
-        or re.fullmatch(r"\d{4}", c)
+        if re.fullmatch(r"\d{4}(-\d{2}(-\d{2})?|Q[1-4]|M\d{2})", c) or re.fullmatch(r"\d{4}", c)
     ]
 
     if not time_cols:
@@ -199,13 +197,14 @@ def read_series_tsv(tsv_name: str) -> pd.DataFrame:
 
 # Merge and save
 
+
 def merge_wide(files: list[str]) -> pd.DataFrame:
     """Merge multiple Eurostat series via outer join on 'date'."""
     frames = [read_series_tsv(f) for f in files]
     frames = [f for f in frames if not f.empty]
     if not frames:
         raise ValueError("No valid Eurostat series found.")
-    wide = reduce(lambda l, r: pd.merge(l, r, on="date", how="outer"), frames)
+    wide = reduce(lambda left, r: pd.merge(left, r, on="date", how="outer"), frames)
     return wide.sort_values("date")
 
 
@@ -224,6 +223,7 @@ def save() -> None:
 
 
 # CLI override logic
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Eurostat merge pipeline.")

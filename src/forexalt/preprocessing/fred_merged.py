@@ -24,19 +24,18 @@ import logging
 import os
 from functools import reduce
 from pathlib import Path
-from typing import List
 
 import pandas as pd
 
-from forexalt.config.paths import DATA_RAW, DATA_PROCESSED
 from forexalt.config.constants import (
-    FRED_MERGE_OUT_NAME,
-    FRED_MERGE_MIN_DATE,
-    FRED_MERGE_FILES,
-    ENV_FRED_MERGE_RAW_DIR,
-    ENV_FRED_MERGE_OUT,
     ENV_FRED_MERGE_FILES,
+    ENV_FRED_MERGE_OUT,
+    ENV_FRED_MERGE_RAW_DIR,
+    FRED_MERGE_FILES,
+    FRED_MERGE_MIN_DATE,
+    FRED_MERGE_OUT_NAME,
 )
+from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
 
 logger = logging.getLogger("fred_merge")
 
@@ -47,7 +46,7 @@ RAW_DIR: Path = DATA_RAW
 OUT_PATH: Path = DATA_PROCESSED / FRED_MERGE_OUT_NAME
 OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
 
-FILES: List[str] = list(FRED_MERGE_FILES)
+FILES: list[str] = list(FRED_MERGE_FILES)
 
 
 # -------------------------------------------------------------------
@@ -120,24 +119,13 @@ def read_series(csv_name: str) -> pd.DataFrame:
         median_gap = gaps.median() if not gaps.empty else None
 
         all_day_is_first = (daily_like["date"].dt.day == 1).all()
-        all_jan1 = (
-            (daily_like["date"].dt.month == 1)
-            & (daily_like["date"].dt.day == 1)
-        ).all()
+        all_jan1 = ((daily_like["date"].dt.month == 1) & (daily_like["date"].dt.day == 1)).all()
 
         # Monthly encoded as one value on the first of each month
-        is_monthly_encoded = (
-            all_day_is_first
-            and median_gap is not None
-            and 28 <= median_gap <= 31
-        )
+        is_monthly_encoded = all_day_is_first and median_gap is not None and 28 <= median_gap <= 31
 
         # Annual encoded as one value on 1 January each year
-        is_annual_encoded = (
-            all_jan1
-            and median_gap is not None
-            and median_gap >= 360
-        )
+        is_annual_encoded = all_jan1 and median_gap is not None and median_gap >= 360
 
         if is_monthly_encoded:
             expanded_m = []
@@ -167,11 +155,7 @@ def read_series(csv_name: str) -> pd.DataFrame:
 
         else:
             same_weekday = daily_like["date"].dt.dayofweek.nunique() == 1
-            is_weekly = (
-                same_weekday
-                and median_gap is not None
-                and 5 <= median_gap <= 9
-            )
+            is_weekly = same_weekday and median_gap is not None and 5 <= median_gap <= 9
 
             if is_weekly:
                 weekly_expanded = []
@@ -179,9 +163,7 @@ def read_series(csv_name: str) -> pd.DataFrame:
                     week_start = d - pd.to_timedelta(d.weekday(), unit="D")
                     week_end = week_start + pd.Timedelta(days=6)
                     rng = pd.date_range(week_start, week_end, freq="D")
-                    weekly_expanded.append(
-                        pd.DataFrame({"date": rng, "value": v})
-                    )
+                    weekly_expanded.append(pd.DataFrame({"date": rng, "value": v}))
                 expanded_parts.append(
                     pd.concat(weekly_expanded, ignore_index=True)
                     if weekly_expanded
@@ -190,9 +172,7 @@ def read_series(csv_name: str) -> pd.DataFrame:
             else:
                 # True daily series: fill only weekend gaps from previous values
                 s = daily_like.set_index("date").sort_index()
-                full = s.reindex(
-                    pd.date_range(s.index.min(), s.index.max(), freq="D")
-                )
+                full = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D"))
                 full.index.name = "date"
 
                 is_weekend = full.index.weekday >= 5
@@ -318,10 +298,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out",
         default=os.getenv(ENV_FRED_MERGE_OUT, ""),
-        help=(
-            "Override output CSV path "
-            "(default: DATA_PROCESSED / FRED_MERGE_OUT_NAME)."
-        ),
+        help=("Override output CSV path " "(default: DATA_PROCESSED / FRED_MERGE_OUT_NAME)."),
     )
     parser.add_argument(
         "--files",

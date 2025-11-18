@@ -12,10 +12,9 @@ This module centralizes:
 - Chart styling constants
 """
 
+import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from pathlib import Path
-import os
 
 from forexalt.config.paths import DATA_PROCESSED
 
@@ -33,9 +32,7 @@ START_YEAR = int(os.getenv("EUROSTAT_START_YEAR", "2015"))
 # Eurostat configuration
 # ─────────────────────────────────────────────────────────────
 
-EUROSTAT_URL_BASE = (
-    "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{code}"
-)
+EUROSTAT_URL_BASE = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{code}"
 
 EUROSTAT_URL_WITH_PERIOD = EUROSTAT_URL_BASE + "?format=TSV&compressed=true"
 EUROSTAT_URL_NO_PERIOD = EUROSTAT_URL_BASE + "?format=TSV&compressed=true"
@@ -53,9 +50,7 @@ DEFAULT_EUROSTAT_DATASETS = [
 ENV_DS = os.getenv("EUROSTAT_DATASETS", "").strip()
 
 EUROSTAT_DATASETS: list[str] = (
-    [s.strip() for s in ENV_DS.split(",") if s.strip()]
-    if ENV_DS
-    else DEFAULT_EUROSTAT_DATASETS
+    [s.strip() for s in ENV_DS.split(",") if s.strip()] if ENV_DS else DEFAULT_EUROSTAT_DATASETS
 )
 
 ALLOW_NO_PERIOD_RETRY = {"prc_hicp_manr"}
@@ -170,8 +165,6 @@ EUROSTAT_MERGED_OUT = DATA_PROCESSED / "euro_merged.csv"
 FRED_MERGED_OUT = DATA_PROCESSED / "fred_merged.csv"
 EURO_FRED_FINAL = DATA_PROCESSED / "euro_fred_final.csv"
 
-FINAL_MIN_DATE = "2015-01-01"
-
 ENV_FINAL_EURO_PATH = "FINAL_EURO_PATH"
 ENV_FINAL_FRED_PATH = "FINAL_FRED_PATH"
 ENV_FINAL_OUT_PATH = "FINAL_OUT_PATH"
@@ -192,4 +185,3 @@ EURO_MERGED_FILENAME = "euro_merged.csv"
 BRAND_GREEN = "#007F5F"
 BACKGROUND = "#FFFFFF"
 TEXT_COLOR = BRAND_GREEN
-

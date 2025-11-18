@@ -12,17 +12,17 @@ import argparse
 import logging
 import os
 from pathlib import Path
+
 import pandas as pd
 
-from forexalt.config.paths import DATA_PROCESSED
 from forexalt.config.constants import (
-    EUROSTAT_MERGED_OUT,
-    FRED_MERGED_OUT,
-    EURO_FRED_FINAL,
-    FINAL_MIN_DATE,
     ENV_FINAL_EURO_PATH,
     ENV_FINAL_FRED_PATH,
     ENV_FINAL_OUT_PATH,
+    EURO_FRED_FINAL,
+    EUROSTAT_MERGED_OUT,
+    FRED_MERGE_MIN_DATE,
+    FRED_MERGED_OUT,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,10 +44,12 @@ def merge_final(euro_path: Path, fred_path: Path, out_path: Path) -> None:
     euro = pd.read_csv(euro_path, parse_dates=["date"])
     fred = pd.read_csv(fred_path, parse_dates=["date"])
 
+    min_date = FRED_MERGE_MIN_DATE
+
     final = (
         pd.merge(euro, fred, on="date", how="outer")
         .sort_values("date")
-        .query("date >= @FINAL_MIN_DATE")
+        .query("date >= @d", local_dict={"d": min_date})
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,9 +63,15 @@ def _parse_args() -> argparse.Namespace:
     Parse CLI arguments and environment variable overrides.
     """
     parser = argparse.ArgumentParser(description="Merge Eurostat + FRED processed datasets.")
-    parser.add_argument("--euro", default=os.getenv(ENV_FINAL_EURO_PATH, ""), help="Path to euro_merged.csv")
-    parser.add_argument("--fred", default=os.getenv(ENV_FINAL_FRED_PATH, ""), help="Path to fred_merged.csv")
-    parser.add_argument("--out", default=os.getenv(ENV_FINAL_OUT_PATH, ""), help="Path to final merged output CSV")
+    parser.add_argument(
+        "--euro", default=os.getenv(ENV_FINAL_EURO_PATH, ""), help="Path to euro_merged.csv"
+    )
+    parser.add_argument(
+        "--fred", default=os.getenv(ENV_FINAL_FRED_PATH, ""), help="Path to fred_merged.csv"
+    )
+    parser.add_argument(
+        "--out", default=os.getenv(ENV_FINAL_OUT_PATH, ""), help="Path to final merged output CSV"
+    )
     return parser.parse_args()
 
 

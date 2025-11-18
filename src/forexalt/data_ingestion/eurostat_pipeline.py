@@ -1,27 +1,28 @@
 import argparse
 import gzip
 import logging
+import re
 import sys
 import time
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-import re
-import requests
 
+import requests
 from requests import Response
-from forexalt.config.paths import DATA_RAW
+
 from forexalt.config.constants import (
-    START_YEAR,
-    TODAY,
-    EUROSTAT_URL_WITH_PERIOD,
-    EUROSTAT_URL_NO_PERIOD,
-    EUROSTAT_DATASETS,
     ALLOW_NO_PERIOD_RETRY,
     DEFAULT_TIMEOUT,
+    EUROSTAT_DATASETS,
+    EUROSTAT_URL_NO_PERIOD,
+    EUROSTAT_URL_WITH_PERIOD,
     MAX_RETRIES,
     RETRY_BACKOFF_SECONDS,
+    START_YEAR,
+    TODAY,
 )
+from forexalt.config.paths import DATA_RAW
 
 logger = logging.getLogger("eurostat_ingest")
 logging.basicConfig(
@@ -35,6 +36,7 @@ logging.basicConfig(
 @dataclass(frozen=True)
 class TsvResult:
     """Represents a successfully produced TSV file."""
+
     tsv_path: Path
 
 
@@ -71,7 +73,7 @@ def _retrying_get(url: str) -> Response:
 # ---- Gzip utilities ----
 def _is_gzip(data: bytes) -> bool:
     """Return True if payload begins with gzip signature bytes."""
-    return data.startswith(b"\x1F\x8B")
+    return data.startswith(b"\x1f\x8b")
 
 
 def _gunzip_to_text(data: bytes) -> str:
@@ -159,7 +161,7 @@ def _parse_wide(tsv_text: str) -> tuple[str, list[str], dict[str, dict[str, str]
         key = cells[0].strip()
         values = cells[1:]
         row = rows.setdefault(key, {})
-        for t, v in zip(time_cols, values):
+        for t, v in zip(time_cols, values, strict=False):
             row[t] = v.strip()
 
     return key_header, time_cols, rows
@@ -295,7 +297,7 @@ def fetch_eurostat_tsv(code: str) -> TsvResult:
     except Exception as exc:
         logger.warning("With startPeriod failed for %s: %s", code, exc)
         if code not in ALLOW_NO_PERIOD_RETRY:
-            raise
+            raise ValueError(f"Retry without startPeriod is forbidden for {code}") from exc
 
     # Retry without period
     url2 = _build_url(code, None, None)
@@ -332,9 +334,7 @@ def run_once() -> None:
 
 def parse_args() -> argparse.Namespace:
     """Parse CLI arguments (no flags for now)."""
-    return argparse.ArgumentParser(
-        description="Eurostat TSV ingestion script."
-    ).parse_args()
+    return argparse.ArgumentParser(description="Eurostat TSV ingestion script.").parse_args()
 
 
 def main() -> None:

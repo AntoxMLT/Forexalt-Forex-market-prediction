@@ -1,10 +1,9 @@
 import sys
 from pathlib import Path
+
 import pandas as pd
-import pytest
 
 from forexalt.data_ingestion import fred_pipeline as mod
-
 
 
 # Helpers for fake responses
@@ -34,18 +33,10 @@ def test_series_paths_builds_expected_csv_path(tmp_path: Path, monkeypatch):
 
 
 def test_normalize_rows_transforms_dot_and_empty():
-    payload = _sample_payload([
-        ("2015-01-02", "1.23"),
-        ("2015-01-05", "."),
-        ("2015-01-06", "")
-    ])
+    payload = _sample_payload([("2015-01-02", "1.23"), ("2015-01-05", "."), ("2015-01-06", "")])
 
     rows = mod.normalize_rows(payload)
-    assert rows == [
-        ("2015-01-02", "1.23"),
-        ("2015-01-05", ""),
-        ("2015-01-06", "")
-    ]
+    assert rows == [("2015-01-02", "1.23"), ("2015-01-05", ""), ("2015-01-06", "")]
 
 
 def test__read_last_csv_date(tmp_path: Path):
@@ -106,11 +97,9 @@ def test_fetch_series_payload(monkeypatch):
 def test_collect_all_partial_failure(tmp_path: Path, monkeypatch, caplog):
     monkeypatch.setattr(mod, "DATA_RAW", tmp_path, raising=True)
 
-    monkeypatch.setattr(mod, "FRED_SERIES", {
-        "OK1": "OK1",
-        "BAD": "BAD",
-        "OK2": "OK2"
-    }, raising=True)
+    monkeypatch.setattr(
+        mod, "FRED_SERIES", {"OK1": "OK1", "BAD": "BAD", "OK2": "OK2"}, raising=True
+    )
 
     def fake_fetch(series_id, start=...):
         if series_id == "BAD":

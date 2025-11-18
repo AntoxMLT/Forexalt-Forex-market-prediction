@@ -7,10 +7,10 @@ import pytest
 
 from forexalt.data_ingestion import eurostat_pipeline as mod
 
-
 # ==========================================================
 # Helpers
 # ==========================================================
+
 
 def _gz_bytes(data: bytes) -> bytes:
     """Return gzipped payload."""
@@ -22,6 +22,7 @@ def _gz_bytes(data: bytes) -> bytes:
 
 class _FakeResp:
     """Simple fake Response."""
+
     def __init__(self, content: bytes, status: int = 200):
         self.content = content
         self.status_code = status
@@ -34,6 +35,7 @@ class _FakeResp:
 # ==========================================================
 # Normalize time
 # ==========================================================
+
 
 class TestNormalizeTime:
     def test_year(self):
@@ -55,6 +57,7 @@ class TestNormalizeTime:
 # ==========================================================
 # Parse WIDE TSV
 # ==========================================================
+
 
 class TestParseWide:
     def test_parse_basic(self):
@@ -84,6 +87,7 @@ class TestParseWide:
 # Merge WIDE
 # ==========================================================
 
+
 class TestMergeWide:
     def test_merge_two_chunks(self):
         t1 = "geo\\time\t2024-01\nFR\t1\n"
@@ -107,6 +111,7 @@ class TestMergeWide:
 # Gzip helpers
 # ==========================================================
 
+
 class TestGzipHelpers:
     def test_is_gzip_true(self):
         data = _gz_bytes(b"hello")
@@ -124,6 +129,7 @@ class TestGzipHelpers:
 # ==========================================================
 # Retry logic
 # ==========================================================
+
 
 class TestRetryingGet:
     def test_retry_transient_then_ok(self, monkeypatch):
@@ -146,6 +152,7 @@ class TestRetryingGet:
 # ==========================================================
 # fetch_eurostat_tsv — standard mode
 # ==========================================================
+
 
 class TestFetchEurostatTsv:
     def test_fetch_standard(self, monkeypatch, tmp_path):
@@ -195,13 +202,14 @@ class TestFetchEurostatTsv:
         forbidden_code = "tec00001"  # always present but NOT allowed
         assert forbidden_code not in mod.ALLOW_NO_PERIOD_RETRY
 
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):
             mod.fetch_eurostat_tsv(forbidden_code)
 
 
 # ==========================================================
 # Heavy recursive fetch
 # ==========================================================
+
 
 class TestHeavyRecursiveFetch:
     def test_heavy_dataset_triggers_recursive(self, monkeypatch, tmp_path):
@@ -224,6 +232,7 @@ class TestHeavyRecursiveFetch:
 # ==========================================================
 # run_once()
 # ==========================================================
+
 
 class TestRunOnce:
     def test_run_once_partial_failure(self, monkeypatch, tmp_path, caplog):
@@ -253,6 +262,7 @@ class TestRunOnce:
 # ==========================================================
 # parse_args()
 # ==========================================================
+
 
 class TestParseArgs:
     def test_parse_args_no_flags(self):

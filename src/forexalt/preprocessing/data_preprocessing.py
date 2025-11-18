@@ -5,6 +5,7 @@
 
 import logging
 from pathlib import Path
+
 import pandas as pd
 
 from forexalt.config.constants import (
@@ -43,28 +44,23 @@ def build_data(
     # 1. Load master variable (defines the time index)
     master_file = file_mapping.get(master_variable_name)
     if not master_file:
-        raise ValueError(
-            f"Master variable '{master_variable_name}' not found in file_mapping."
-        )
+        raise ValueError(f"Master variable '{master_variable_name}' not found in file_mapping.")
 
     master_path = data_dir / master_file
 
     try:
         df_master = pd.read_csv(master_path, parse_dates=["date"], index_col="date")
     except FileNotFoundError as exc:
-        raise FileNotFoundError(
-            f"Master file '{master_path}' not found."
-        ) from exc
+        raise FileNotFoundError(f"Master file '{master_path}' not found.") from exc
 
     master_col_name = df_master.columns[0]
-    df_final = df_master[[master_col_name]].rename(
-        columns={master_col_name: master_variable_name}
-    )
+    df_final = df_master[[master_col_name]].rename(columns={master_col_name: master_variable_name})
     master_index = df_final.index
 
     if verbose:
-        logger.info("Master variable '%s' loaded (%d rows).",
-                    master_variable_name, len(master_index))
+        logger.info(
+            "Master variable '%s' loaded (%d rows).", master_variable_name, len(master_index)
+        )
 
     # 2. Load Eurostat merged dataset (optional)
     euro_path = processed_dir / EURO_MERGED_FILENAME
@@ -72,12 +68,14 @@ def build_data(
     try:
         df_euro = pd.read_csv(euro_path, parse_dates=["date"], index_col="date")
         if verbose:
-            logger.info("Euro merged file loaded: %s (%d rows).",
-                        EURO_MERGED_FILENAME, len(df_euro))
+            logger.info(
+                "Euro merged file loaded: %s (%d rows).", EURO_MERGED_FILENAME, len(df_euro)
+            )
     except FileNotFoundError:
         df_euro = None
-        logger.warning("Euro merged file '%s' not found. EU_* variables ignored.",
-                       EURO_MERGED_FILENAME)
+        logger.warning(
+            "Euro merged file '%s' not found. EU_* variables ignored.", EURO_MERGED_FILENAME
+        )
 
     # 3. Load and align all other variables
     for var in variables_voulues:
