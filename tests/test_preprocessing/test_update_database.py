@@ -6,8 +6,8 @@ import pandas as pd
 
 import forexalt.preprocessing.update_database as upd
 
-
 # ---- run_step() ----
+
 
 def test_run_step_calls_subprocess_correctly():
     """run_step() should call subprocess.run() with correct args."""
@@ -31,6 +31,7 @@ def test_run_step_raises_on_failure():
 
 
 # ---- update_database() ----
+
 
 def test_update_database_success(tmp_path: Path):
     """
@@ -106,6 +107,7 @@ def test_update_database_pipeline_failure(tmp_path: Path):
 
 
 # ---- CLI wrapper ----
+
 
 def test_cli_calls_update_database():
     """CLI should invoke update_database()."""
