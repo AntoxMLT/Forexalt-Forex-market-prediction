@@ -22,6 +22,7 @@ dependencies = [
   "eurostat>=1.1.1",
   "pywebview>=6.0",
   "fastparquet>=2024.5",
+  "tensorflow>=2.20.0",
 ]
 
 # Extras (équivalent de [tool.poetry.extras])
