@@ -1,85 +1,82 @@
-# ============================================================
-# Merge the processed Eurostat and FRED datasets
-# into a unified final dataset for the ForeXalt project.
-# ============================================================
+"""
+Merge processed Eurostat and FRED datasets into a final unified table.
 
-from __future__ import annotations
+This module:
+- Loads euro_merged.csv and fred_merged.csv
+- Performs an outer merge on the `date` column
+- Filters out dates before the configured minimum date
+- Writes the final merged CSV for downstream modeling
+"""
 
 import argparse
 import logging
 import os
 from pathlib import Path
-
 import pandas as pd
 
 from forexalt.config.paths import DATA_PROCESSED
+from forexalt.config.constants import (
+    EUROSTAT_MERGED_OUT,
+    FRED_MERGED_OUT,
+    EURO_FRED_FINAL,
+    FINAL_MIN_DATE,
+    ENV_FINAL_EURO_PATH,
+    ENV_FINAL_FRED_PATH,
+    ENV_FINAL_OUT_PATH,
+)
 
-PROC = DATA_PROCESSED
-PROC.mkdir(parents=True, exist_ok=True)
-
-EURO_FILE = PROC / "euro_merged.csv"
-FRED_FILE = PROC / "fred_merged.csv"
-OUT_FILE = PROC / "euro_fred_final.csv"
+logger = logging.getLogger(__name__)
 
 
 def merge_final(euro_path: Path, fred_path: Path, out_path: Path) -> None:
-    """Merge Eurostat and FRED processed CSVs into a single final dataset.
-
-    This function reads both processed CSV files (Eurostat and FRED),
-    merges them on the `date` column, and exports the unified dataset.
+    """
+    Merge the processed Eurostat and FRED datasets into a unified table.
 
     Args:
-        euro_path (Path): Path to the Eurostat merged dataset (euro_merged.csv).
-        fred_path (Path): Path to the FRED merged dataset (fred_merged.csv).
-        out_path (Path): Output path for the final merged dataset (euro_fred_final.csv).
-
-    Returns:
-        None
+        euro_path: Path to euro_merged.csv.
+        fred_path: Path to fred_merged.csv.
+        out_path: Output CSV path (final merged dataset).
     """
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    logging.info("Lecture de %s et %s", euro_path.name, fred_path.name)
+
+    logger.info("Loading %s and %s", euro_path.name, fred_path.name)
+
     euro = pd.read_csv(euro_path, parse_dates=["date"])
     fred = pd.read_csv(fred_path, parse_dates=["date"])
+
     final = (
         pd.merge(euro, fred, on="date", how="outer")
         .sort_values("date")
-        .query("date >= '2015-01-01'")
+        .query("date >= @FINAL_MIN_DATE")
     )
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     final.to_csv(out_path, index=False)
-    logging.info("✅ Écrit : %s", out_path)
+
+    logger.info("Final dataset written to %s", out_path)
 
 
 def _parse_args() -> argparse.Namespace:
-    """Parse CLI arguments and environment variable overrides.
-
-    Returns:
-        argparse.Namespace: Parsed arguments containing optional file paths.
     """
-    parser = argparse.ArgumentParser(description="Fusion Eurostat + FRED (schedule-friendly).")
-    parser.add_argument(
-        "--euro", default=os.getenv("FINAL_EURO_PATH", ""), help="Chemin vers euro_merged.csv"
-    )
-    parser.add_argument(
-        "--fred", default=os.getenv("FINAL_FRED_PATH", ""), help="Chemin vers fred_merged.csv"
-    )
-    parser.add_argument(
-        "--out", default=os.getenv("FINAL_OUT_PATH", ""), help="Chemin vers euro_fred_final.csv"
-    )
+    Parse CLI arguments and environment variable overrides.
+    """
+    parser = argparse.ArgumentParser(description="Merge Eurostat + FRED processed datasets.")
+    parser.add_argument("--euro", default=os.getenv(ENV_FINAL_EURO_PATH, ""), help="Path to euro_merged.csv")
+    parser.add_argument("--fred", default=os.getenv(ENV_FINAL_FRED_PATH, ""), help="Path to fred_merged.csv")
+    parser.add_argument("--out", default=os.getenv(ENV_FINAL_OUT_PATH, ""), help="Path to final merged output CSV")
     return parser.parse_args()
 
 
 def _apply_overrides() -> tuple[Path, Path, Path]:
-    """Apply CLI or environment variable overrides for file paths.
-
-    Returns:
-        tuple[Path, Path, Path]: Resolved paths for Eurostat, FRED, and output datasets.
+    """
+    Determine which paths to use based on CLI args and environment variables.
     """
     args = _parse_args()
 
-    euro = Path(args.euro).expanduser().resolve() if args.euro else EURO_FILE
-    fred = Path(args.fred).expanduser().resolve() if args.fred else FRED_FILE
-    out = Path(args.out).expanduser().resolve() if args.out else OUT_FILE
+    euro = Path(args.euro).expanduser().resolve() if args.euro else EUROSTAT_MERGED_OUT
+    fred = Path(args.fred).expanduser().resolve() if args.fred else FRED_MERGED_OUT
+    out = Path(args.out).expanduser().resolve() if args.out else EURO_FRED_FINAL
+
     return euro, fred, out
 
 

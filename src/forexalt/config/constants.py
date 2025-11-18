@@ -5,6 +5,7 @@ This module centralizes:
 
 - Date & timezone settings
 - Eurostat API configuration
+- FRED merge configuration
 - FRED API configuration
 - FRED merge configuration
 - Dataset builder configuration
@@ -65,6 +66,29 @@ RETRY_BACKOFF_SECONDS = 1.5
 
 
 # ─────────────────────────────────────────────────────────────
+# Eurostat Merge Configuration
+# ─────────────────────────────────────────────────────────────
+
+EUROSTAT_MERGE_DEFAULT_FILES: list[str] = [
+    "prc_hicp_manr.tsv",
+    "tec00001.tsv",
+    "irt_lt_mcby_m.tsv",
+    "irt_st_m.tsv",
+    "sts_inpr_m.tsv",
+    "sts_trtu_m.tsv",
+    "tps00203.tsv",
+]
+
+EUROSTAT_MERGE_OUT_NAME = "euro_merged.csv"
+
+EUROSTAT_MERGE_PREFERRED_GEOS: list[str] = ["EU27_2020"]
+
+ENV_EUROSTAT_RAW_DIR = "EUROSTAT_RAW_DIR"
+ENV_EUROSTAT_OUT = "EUROSTAT_OUT"
+ENV_EUROSTAT_FILES = "EUROSTAT_FILES"
+
+
+# ─────────────────────────────────────────────────────────────
 # FRED configuration
 # ─────────────────────────────────────────────────────────────
 
@@ -122,53 +146,35 @@ FRED_SERIES: dict[str, str] = {
 
 
 # ─────────────────────────────────────────────────────────────
-# EUROSTAT merge configuration
-# ─────────────────────────────────────────────────────────────
-
-EUROSTAT_MERGED_FILES: list[str] = [
-    "prc_hicp_manr.tsv",
-    "tec00001.tsv",
-    "irt_lt_mcby_m.tsv",
-    "irt_st_m.tsv",
-    "sts_inpr_m.tsv",
-    "sts_trtu_m.tsv",
-    "tps00203.tsv",
-]
-
-EUROSTAT_SERIES_LABELS = {
-    "prc_hicp_manr": "hicp_monthly_change",
-    "tec00001": "gdp_current_prices",
-    "irt_lt_mcby_m": "long_term_interest_rate",
-    "irt_st_m": "short_term_interest_rate",
-    "sts_inpr_m": "industry_production_index",
-    "sts_trtu_m": "trade_turnover_index",
-    "tps00203": "employment_rate",
-}
-
-PREFERRED_GEOS = ["EU27_2020"]
-
-EUROSTAT_MERGED_OUT = DATA_PROCESSED / "euro_merged.csv"
-EURO_FRED_FINAL = DATA_PROCESSED / "euro_fred_final.csv"
-
-
-# ─────────────────────────────────────────────────────────────
 # FRED Merge Configuration
 # ─────────────────────────────────────────────────────────────
 
-# Output CSV name
 FRED_MERGE_OUT_NAME = "fred_merged.csv"
 
-# Minimum date used for filtering in save()
 FRED_MERGE_MIN_DATE = "2015-01-01"
 
-# Default list of raw CSV files to merge
 FRED_MERGE_FILES: list[str] = [f"fred_{code}.csv" for code in FRED_SERIES.keys()]
 
-# Environment variable names (not values)
 ENV_FRED_MERGE_RAW_DIR = "FRED_MERGE_RAW_DIR"
 ENV_FRED_MERGE_OUT = "FRED_MERGE_OUT"
 ENV_FRED_MERGE_FILES = "FRED_MERGE_FILES"
 
+
+# ─────────────────────────────────────────────────────────────
+# Final merge (Eurostat + FRED)
+# ─────────────────────────────────────────────────────────────
+
+FINAL_OUTPUT_NAME = "data_for_model.csv"
+
+EUROSTAT_MERGED_OUT = DATA_PROCESSED / "euro_merged.csv"
+FRED_MERGED_OUT = DATA_PROCESSED / "fred_merged.csv"
+EURO_FRED_FINAL = DATA_PROCESSED / "euro_fred_final.csv"
+
+FINAL_MIN_DATE = "2015-01-01"
+
+ENV_FINAL_EURO_PATH = "FINAL_EURO_PATH"
+ENV_FINAL_FRED_PATH = "FINAL_FRED_PATH"
+ENV_FINAL_OUT_PATH = "FINAL_OUT_PATH"
 
 
 # ─────────────────────────────────────────────────────────────
