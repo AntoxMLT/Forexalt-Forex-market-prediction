@@ -1,14 +1,13 @@
-import os
-import pickle
-from pathlib import Path
-import numpy as np
-import tensorflow as tf
-from tensorflow.keras.callbacks import EarlyStopping
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.layers import LSTM, Dense, Dropout, Bidirectional
 import logging
+from pathlib import Path
+
+import numpy as np
+from tensorflow.keras.callbacks import EarlyStopping
+from tensorflow.keras.layers import LSTM, Bidirectional, Dense, Dropout
+from tensorflow.keras.models import Sequential
 
 logger = logging.getLogger(__name__)
+
 
 def lstm_model_train(input_shape):
     """
@@ -22,24 +21,22 @@ def lstm_model_train(input_shape):
     """
     logger.info(f"Building BiLSTM model with input shape: {input_shape}")
     model = Sequential()
-    model.add(Bidirectional(
-        LSTM(units=64, return_sequences=True), 
-        input_shape=input_shape
-    ))
+    model.add(Bidirectional(LSTM(units=64, return_sequences=True), input_shape=input_shape))
     model.add(Dropout(0.2))
     model.add(LSTM(units=32, return_sequences=False))
     model.add(Dropout(0.1))
-    model.add(Dense(units=1, activation='linear'))
+    model.add(Dense(units=1, activation="linear"))
 
     # Compilation
     model.compile(
-        optimizer='adam',
-        loss='mse',
-        metrics=['mae'] # Mean Absolute Error : easy for interpretation
+        optimizer="adam",
+        loss="mse",
+        metrics=["mae"],  # Mean Absolute Error : easy for interpretation
     )
-    
+
     logger.info("Model compiled successfully.")
     return model
+
 
 def train_evaluate_lstm(
     model_builder_func,
@@ -61,27 +58,23 @@ def train_evaluate_lstm(
         model_name (str): Base name for saving files.
         epochs (int): Max training epochs.
         batch_size (int): Training batch size.
-    
+
     Returns:
         tf.keras.Model: The trained model.
     """
     input_shape = (X_train.shape[1], X_train.shape[2])
     model = model_builder_func(input_shape)
-    callback = EarlyStopping(
-        monitor='val_loss', 
-        patience=5, 
-        restore_best_weights=True
-    )
+    callback = EarlyStopping(monitor="val_loss", patience=5, restore_best_weights=True)
     logger.info(f"Starting model training for up to {epochs} epochs...")
-    history = model.fit(
-        X_train, 
+    model.fit(
+        X_train,
         y_train,
         epochs=epochs,
         batch_size=batch_size,
         validation_data=(X_test, y_test),
         callbacks=[callback],
         shuffle=False,
-        verbose=1
+        verbose=1,
     )
     logger.info("Training finished. Evaluating final performance...")
     loss, mae = model.evaluate(X_test, y_test, verbose=0)
@@ -93,9 +86,8 @@ def train_evaluate_lstm(
     try:
         model.save(keras_save_path)
         logger.info(f"Keras model saved successfully to: {keras_save_path}")
-        
+
     except Exception as e:
         logger.error(f"Error saving Keras model: {e}")
-        raise 
+        raise
     return model
-

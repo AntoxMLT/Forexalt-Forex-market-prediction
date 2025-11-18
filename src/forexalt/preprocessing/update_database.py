@@ -82,7 +82,7 @@ def update_database() -> pd.DataFrame:
         fata_fred=data_fred,
         data_eu=data_eu,
         regressor=features,
-        verbose=True
+        verbose=True,
     )
 
     logger.info(

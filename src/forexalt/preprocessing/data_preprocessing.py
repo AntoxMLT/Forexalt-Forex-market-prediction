@@ -1,7 +1,8 @@
 import logging
 from pathlib import Path
-import pandas as pd
+
 import numpy as np
+import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
 # logger definition
@@ -14,6 +15,7 @@ if not logger.hasHandlers():
     handler.setFormatter(formatter)
     logger.addHandler(handler)
 
+
 # function to construct data for modeling
 def data_processing(
     data_dir: Path,
@@ -24,7 +26,6 @@ def data_processing(
     regressor: list[str],
     verbose: bool = True,
 ) -> pd.DataFrame:
-    
     """
     Builds the final dataset from raw files.
 
@@ -59,13 +60,13 @@ def data_processing(
         logger.info("Loading and processing 'euro_merged.csv'")
         eu_data_path = processed_dir / "euro_merged.csv"
         eu_d_frame = pd.read_csv(eu_data_path, index_col="date", parse_dates=True)
-        #logger.info(f"Colonnes trouvées dans euro_merged.csv: {eu_d_frame.columns.tolist()}")
+        # logger.info(f"Colonnes trouvées dans euro_merged.csv: {eu_d_frame.columns.tolist()}")
         eu_d_frame.rename(columns=data_eu, inplace=True)
         d_frame["euro_data"] = eu_d_frame
-        
+
         data_final = pd.concat(d_frame.values(), axis=1, join="outer")
         data_final = data_final.ffill()
-    except FileNotFoundError as e:
+    except FileNotFoundError:
         logger.error("Raw file missing: %s", data_name)
         raise
     except Exception as e:
@@ -88,7 +89,6 @@ def data_processing(
         logger.error("Failed to save cache: %s", e)
 
     return data_final
-
 
 
 def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
@@ -148,11 +148,11 @@ def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
     logger.info("Applying 1-month lag to features to avoid lookahead bias.")
     df_final = pd.concat(
         [
-            y_target,                   # Target (t)
+            y_target,  # Target (t)
             inflation_spread.shift(1),  # Feature (t-1)
-            yield_spread.shift(1),      # Feature (t-1)
-            us_unemployment.shift(1),   # Feature (t-1)
-            fed_rate.shift(1),          # Feature (t-1)
+            yield_spread.shift(1),  # Feature (t-1)
+            us_unemployment.shift(1),  # Feature (t-1)
+            fed_rate.shift(1),  # Feature (t-1)
         ],
         axis=1,
     )
@@ -163,29 +163,26 @@ def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
     dropped_len = initial_len - len(df_final)
 
     logger.info(
-        "Monthly preparation complete. Dropped %d rows (due to lags/diffs). Final shape: %s", 
-        dropped_len, 
-        df_final.shape
+        "Monthly preparation complete. Dropped %d rows (due to lags/diffs). Final shape: %s",
+        dropped_len,
+        df_final.shape,
     )
-    
+
     return df_final
 
 
 def Lstm_data(
-    df: pd.DataFrame, 
-    target_col: str = "eurusd",
-    seq_length: int = 60, 
-    test_size: float = 0.15
+    df: pd.DataFrame, target_col: str = "eurusd", seq_length: int = 60, test_size: float = 0.15
 ):
     """
     Constructs the dataset on daily data and prepares 3D tensors for LSTM.
-    
+
     Methodology:
     1. Stationarity: Daily Returns for FX.
     2. Inflation: YoY calculation estimated on 260 trading days window.
     3. Spreads: Daily differentials (US - EU).
     4. Lag: 1-day shift (t-1) to avoid lookahead bias.
-    
+
     Args:
         df (pd.DataFrame): data_for_model.
         target_col (str): eurusd.
@@ -196,7 +193,7 @@ def Lstm_data(
         X_train, y_train, X_test, y_test, scaler
     """
     logger.info("Starting daily data aggregation and LSTM feature engineering...")
-    
+
     data_proc = df.copy()
     if "date" in data_proc.columns:
         data_proc["date"] = pd.to_datetime(data_proc["date"])
@@ -205,7 +202,6 @@ def Lstm_data(
         data_proc.index = pd.to_datetime(data_proc.index)
 
     y_targ = data_proc["EURUSD"].rename("eurusd")
-
 
     us_inf_yoy = data_proc["US_CPI"].pct_change(260) * 100
     eu_inf_yoy = data_proc["EU_CPI"]
@@ -220,13 +216,13 @@ def Lstm_data(
 
     df_daily = pd.concat(
         [
-            y_targ,                       
-            inf_spread.shift(MACRO_LAG),    # Feature (t-22)
-            unemp.shift(MACRO_LAG),         # Feature (t-22)
-            yield_spread.shift(MARKET_LAG), # Feature (t-1)
-            fed.shift(MARKET_LAG)           # Feature (t-1)
+            y_targ,
+            inf_spread.shift(MACRO_LAG),  # Feature (t-22)
+            unemp.shift(MACRO_LAG),  # Feature (t-22)
+            yield_spread.shift(MARKET_LAG),  # Feature (t-1)
+            fed.shift(MARKET_LAG),  # Feature (t-1)
         ],
-        axis=1
+        axis=1,
     )
     df_daily = df_daily.dropna()
     logger.info(f"Feature engineering complete. Daily dataset shape: {df_daily.shape}")
@@ -236,7 +232,7 @@ def Lstm_data(
     split_idx = int(len(df_daily) * (1 - test_size))
     train_df = df_daily.iloc[:split_idx]
     test_df = df_daily.iloc[split_idx:]
-    
+
     logger.info(f"Split sizes -> Train: {len(train_df)}, Test: {len(test_df)}")
 
     scaler = StandardScaler()
@@ -256,8 +252,8 @@ def Lstm_data(
     X_train, y_train = make_sequences(train_scaled)
     X_test, y_test = make_sequences(test_scaled)
 
-    logger.info(f"LSTM Tensors ready.")
+    logger.info("LSTM Tensors ready.")
     logger.info(f"X_train shape: {X_train.shape} (Samples, TimeSteps, Features)")
     logger.info(f"y_train shape: {y_train.shape}")
-    
+
     return X_train, y_train, X_test, y_test, scaler, target_idx

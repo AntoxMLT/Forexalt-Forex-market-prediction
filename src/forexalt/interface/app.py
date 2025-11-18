@@ -15,9 +15,9 @@ from forexalt.analysis.trend_plot import (
     plot_macro_group,
     plot_stationary_spread,
 )
+from forexalt.preprocessing.data_preprocessing import linear_data
 
 # Imports internes du package
-from forexalt.preprocessing.data_preprocessing import linear_data
 
 # ---------------------------------------------------------------------
 # App config
@@ -403,7 +403,7 @@ def get_predict_fn():
     feat_names = pipe.named_steps["preprocessor"].transformers_[0][2]
 
     def _predict_next(df_raw: pd.DataFrame) -> tuple[float, float]:
-        base = prepare_monthly_data(df_raw)
+        base = linear_data(df_raw)
         X = pd.DataFrame(index=base.index)
         for col in feat_names:
             if col.endswith("_change"):

@@ -1,9 +1,9 @@
 import logging
 import pickle
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -21,21 +21,6 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 
-
-import logging
-import pickle
-from pathlib import Path
-import pandas as pd
-import numpy as np
-from sklearn.pipeline import Pipeline
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
-from statsmodels.tsa.stattools import adfuller
-
-logger = logging.getLogger(__name__)
-
 def make_linear_reg(
     data_for_LR: pd.DataFrame,
     models_dir: Path,
@@ -45,7 +30,7 @@ def make_linear_reg(
     """
     Executes the modeling pipeline: Stationarity check -> Train/Test Split -> Linear Regression.
 
-    Note: This function expects the data to be already aggregated monthly 
+    Note: This function expects the data to be already aggregated monthly
     (output of 'linear_data').
 
     Steps:
@@ -64,11 +49,11 @@ def make_linear_reg(
     Returns:
         Pipeline: Trained scikit-learn Pipeline (StandardScaler + LinearRegression).
     """
-    
+
     logger.info("Starting model build pipeline...")
 
     target = "eurusd"
-    
+
     # Safety check
     if target not in data_for_LR.columns:
         raise ValueError(f"Target column '{target}' not found in dataframe.")
@@ -83,9 +68,9 @@ def make_linear_reg(
     for col in features_base.columns:
         series = features_base[col].dropna()
         if series.nunique() <= 1:
-             logger.warning(f"Feature '{col}' is constant or empty. Keeping original.")
-             df_features_stat[col] = features_base[col]
-             continue
+            logger.warning(f"Feature '{col}' is constant or empty. Keeping original.")
+            df_features_stat[col] = features_base[col]
+            continue
 
         result = adfuller(series)
         p_value = result[1]
@@ -99,7 +84,7 @@ def make_linear_reg(
 
     # Concatenate y and transformed features, then drop rows with NaNs created by diff()
     data_model_final = pd.concat([y, df_features_stat], axis=1).dropna()
-    
+
     y_final = data_model_final[target]
     X_final = data_model_final.drop(columns=target)
     features_final = X_final.columns.tolist()
@@ -119,15 +104,14 @@ def make_linear_reg(
 
     # Create modeling pipeline
     preprocessor = ColumnTransformer(
-        transformers=[("num", StandardScaler(), features_final)], 
-        remainder="passthrough"
+        transformers=[("num", StandardScaler(), features_final)], remainder="passthrough"
     )
 
     model_pipeline = Pipeline(
         steps=[("preprocessor", preprocessor), ("regressor", LinearRegression())]
     )
 
-    #model_pipeline.feature_names_in_ = features_final
+    # model_pipeline.feature_names_in_ = features_final
 
     # Train model
     logger.info("Training regression model...")
