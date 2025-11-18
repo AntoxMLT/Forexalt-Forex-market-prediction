@@ -1,18 +1,9 @@
-# ------------------------------------------------------------
-# Build and train the macroeconomic forecasting model
-# using monthly aggregated data for the ForeXalt project.
-# The pipeline includes data aggregation, stationarity testing,
-# model training (Linear Regression), evaluation, and export.
-# ------------------------------------------------------------
-
 import logging
 import pickle
 from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -20,15 +11,11 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from statsmodels.tsa.stattools import adfuller
 
-# ---- Logging configuration ----
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
 )
-
-# ---- 1. DATA PREPARATION ----
-
 
 def prepare_monthly_data(df_raw: pd.DataFrame) -> pd.DataFrame:
     """Aggregate raw daily data into a monthly DataFrame with lagged features.
