@@ -17,7 +17,7 @@ from forexalt.analysis.trend_plot import (
 )
 
 # Imports internes du package
-from forexalt.models.linear_model import prepare_monthly_data
+from forexalt.preprocessing.data_preprocessing import linear_data
 
 # ---------------------------------------------------------------------
 # App config
