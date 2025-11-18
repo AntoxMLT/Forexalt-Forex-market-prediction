@@ -1,6 +1,8 @@
 import logging
 from pathlib import Path
 import pandas as pd
+import numpy as np
+from sklearn.preprocessing import StandardScaler
 
 # logger definition
 logger = logging.getLogger(__name__)
@@ -167,3 +169,95 @@ def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
     )
     
     return df_final
+
+
+def Lstm_data(
+    df: pd.DataFrame, 
+    target_col: str = "eurusd",
+    seq_length: int = 60, 
+    test_size: float = 0.15
+):
+    """
+    Constructs the dataset on daily data and prepares 3D tensors for LSTM.
+    
+    Methodology:
+    1. Stationarity: Daily Returns for FX.
+    2. Inflation: YoY calculation estimated on 260 trading days window.
+    3. Spreads: Daily differentials (US - EU).
+    4. Lag: 1-day shift (t-1) to avoid lookahead bias.
+    
+    Args:
+        df (pd.DataFrame): data_for_model.
+        target_col (str): eurusd.
+        seq_length (int): Number of past days to look back.
+        test_size (float): Proportion of the dataset to use for testing.
+
+    Returns:
+        X_train, y_train, X_test, y_test, scaler
+    """
+    logger.info("Starting daily data aggregation and LSTM feature engineering...")
+    
+    data_proc = df.copy()
+    if "date" in data_proc.columns:
+        data_proc["date"] = pd.to_datetime(data_proc["date"])
+        data_proc = data_proc.set_index("date")
+    elif not isinstance(data_proc.index, pd.DatetimeIndex):
+        data_proc.index = pd.to_datetime(data_proc.index)
+
+    y_targ = data_proc["EURUSD"].rename("eurusd")
+
+
+    us_inf_yoy = data_proc["US_CPI"].pct_change(260) * 100
+    eu_inf_yoy = data_proc["EU_CPI"]
+    inf_spread = (us_inf_yoy - eu_inf_yoy).rename("inf_spread")
+    yield_spread = (data_proc["US_TY10"] - data_proc["EU_TY10"]).rename("yield_spread")
+    unemp = data_proc["US_u"].rename("US_Unemployment")
+    fed = data_proc["fed_ir"].rename("Fed_Rate")
+
+    logger.info("Applying Hybrid Lags (Market=1 day, Macro=22 days) to avoid lookahead bias.")
+    MARKET_LAG = 1  # T-1 (Yesterday)
+    MACRO_LAG = 22  # T-22 (1 Month ago, safe for publication delay)
+
+    df_daily = pd.concat(
+        [
+            y_targ,                       
+            inf_spread.shift(MACRO_LAG),    # Feature (t-22)
+            unemp.shift(MACRO_LAG),         # Feature (t-22)
+            yield_spread.shift(MARKET_LAG), # Feature (t-1)
+            fed.shift(MARKET_LAG)           # Feature (t-1)
+        ],
+        axis=1
+    )
+    df_daily = df_daily.dropna()
+    logger.info(f"Feature engineering complete. Daily dataset shape: {df_daily.shape}")
+    logger.info(f"Preparing LSTM tensors with sequence length = {seq_length} days...")
+
+    # 4. Temporal Train/Test Split
+    split_idx = int(len(df_daily) * (1 - test_size))
+    train_df = df_daily.iloc[:split_idx]
+    test_df = df_daily.iloc[split_idx:]
+    
+    logger.info(f"Split sizes -> Train: {len(train_df)}, Test: {len(test_df)}")
+
+    scaler = StandardScaler()
+    train_scaled = scaler.fit_transform(train_df).astype(np.float32)
+    test_scaled = scaler.transform(test_df).astype(np.float32)
+    target_idx = df_daily.columns.get_loc("eurusd")
+
+    def make_sequences(data_scaled):
+        X, y = [], []
+        for i in range(len(data_scaled) - seq_length):
+            seq_x = data_scaled[i : i + seq_length]
+            seq_y = data_scaled[i + seq_length, target_idx]
+            X.append(seq_x)
+            y.append(seq_y)
+        return np.array(X), np.array(y)
+
+    X_train, y_train = make_sequences(train_scaled)
+    X_test, y_test = make_sequences(test_scaled)
+
+    logger.info(f"LSTM Tensors ready.")
+    logger.info(f"X_train shape: {X_train.shape} (Samples, TimeSteps, Features)")
+    logger.info(f"y_train shape: {y_train.shape}")
+    
+    return X_train, y_train, X_test, y_test, scaler, target_idx
