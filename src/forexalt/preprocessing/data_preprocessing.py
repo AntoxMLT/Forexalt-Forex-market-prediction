@@ -1,168 +1,169 @@
-# ============================================================
-# Build and save a unified dataset from raw and processed
-# macroeconomic data sources for the ForeXalt project.
-# ============================================================
-
 import logging
 from pathlib import Path
-
 import pandas as pd
 
+# logger definition
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
-def build_data(
+if not logger.hasHandlers():
+    handler = logging.StreamHandler()
+    formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s")
+    handler.setFormatter(formatter)
+    logger.addHandler(handler)
+
+# function to construct data for modeling
+def data_processing(
     data_dir: Path,
     processed_dir: Path,
-    master_variable_name: str,
-    file_mapping: dict[str, str],
-    processed_col_mapping: dict[str, str],
-    variables_voulues: list[str],
+    y_var_name: str,
+    data_fred: dict[str, str],
+    data_eu: dict[str, str],
+    regressor: list[str],
     verbose: bool = True,
 ) -> pd.DataFrame:
+    
     """
-    Load, merge, and resample raw and processed datasets based on a master index,
-    then save the final unified dataset.
+    Builds the final dataset from raw files.
 
-    Parameters
-    ----------
-    data_dir : Path
-        Directory containing raw data files.
-    processed_dir : Path
-        Directory for processed outputs and intermediate files.
-    master_variable_name : str
-        Name of the master variable used as the time reference.
-    file_mapping : dict
-        Maps variable names to their respective CSV filenames.
-    processed_col_mapping : dict
-        Maps processed variable names to column names in euro_merged.csv.
-    variables_voulues : list
-        List of variables to include in the final dataset.
-    verbose : bool, optional
-        Print progress information, by default True.
-
-    Returns
-    -------
-    pd.DataFrame
-        A merged and forward-filled DataFrame saved as 'data_for_model.csv'.
+    This function implements a caching strategy.
+    1. It checks if a processed file (defined in processed_map) exists.
+    2. If yes, it loads it.
+    3. If no, it loads the raw data (from file_map), runs the
+       transformation logic, saves the result, and returns it.
     """
 
-    # --- 1. Load the master variable index ---
-    if verbose:
-        print(f"Étape 1 : Chargement de l'index de la cible ('{master_variable_name}')...")
+    logger.setLevel(logging.INFO if verbose else logging.WARNING)
+    data_file = "data_for_model.csv"
+    data_key_path = processed_dir / data_file
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    if data_key_path.exists():
+        logger.info("Cache found. Loading from %s", data_key_path)
+        data = pd.read_csv(data_key_path)
+        return data
 
-    master_file_name = file_mapping.get(master_variable_name)
-    if not master_file_name:
-        raise ValueError(
-            f"ERREUR CRITIQUE : '{master_variable_name}' non trouvé dans file_mapping."
-        )
-
-    master_file_path = data_dir / master_file_name
+    logger.info("Cache not found. Building data from %s...", data_dir)
+    # Load raw and processed files for data construction
+    d_frame = {}
     try:
-        df_master = pd.read_csv(master_file_path, parse_dates=["date"], index_col="date")
-        master_col_name = df_master.columns[0]
-        df_final = df_master[[master_col_name]].rename(
-            columns={master_col_name: master_variable_name}
-        )
-        master_index = df_final.index
-        if verbose:
-            print(f"Index maître '{master_variable_name}' chargé ({len(master_index)} jours).")
-    except FileNotFoundError:
-        raise FileNotFoundError(
-            f"ERREUR CRITIQUE : Le fichier maître '{master_file_path}' est introuvable."
-        ) from None
+        for key, data_name in data_fred.items():
+            logger.info("Loading raw CSV files: %s", data_name)
+            # Assuming they all have a 'date' index
+            d_temp = pd.read_csv(data_dir / data_name, index_col="date", parse_dates=True)
+            c_name = d_temp.columns[0]
+            d_temp = d_temp.rename(columns={c_name: key})
+            d_frame[key] = d_temp
 
-    # --- 2. Load the euro_merged.csv file (if available) ---
-    euro_merged_path = processed_dir / "euro_merged.csv"
-    try:
-        df_euro = pd.read_csv(euro_merged_path, parse_dates=["date"], index_col="date")
-        if verbose:
-            print(f"Fichier euro_merged.csv chargé ({len(df_euro)} lignes).")
-    except FileNotFoundError:
-        df_euro = None
-        logging.warning(
-            "ATTENTION : euro_merged.csv non trouvé, les variables EU_* seront ignorées."
-        )
-
-    # --- 3. Load and resample other variables ---
-    if verbose:
-        print("\nÉtape 2 : Chargement et resampling des autres variables...")
-
-    for var_name in variables_voulues:
-        if var_name == master_variable_name:
-            continue
-
-        try:
-            # Case 1: European variables (EU_*)
-            if var_name.startswith("EU_"):
-                if df_euro is None:
-                    logging.warning(
-                        f"  -> ATTENTION : '{var_name}' ignoré car euro_merged.csv est introuvable."
-                    )
-                    continue
-
-                source_col_name = processed_col_mapping.get(var_name, var_name)
-
-                if source_col_name not in df_euro.columns:
-                    logging.warning(
-                        f"  -> ATTENTION : Colonne '{source_col_name}' (pour '{var_name}') non trouvée dans euro_merged.csv."
-                    )
-                    continue
-
-                df_temp_renamed = df_euro[[source_col_name]]
-                df_resampled = df_temp_renamed.reindex(master_index, method="ffill")
-                df_final[var_name] = df_resampled[source_col_name]
-
-                if verbose:
-                    if source_col_name != var_name:
-                        print(
-                            f"  -> OK : '{var_name}' (depuis '{source_col_name}') chargé depuis euro_merged.csv et resamplé."
-                        )
-                    else:
-                        print(f"  -> OK : '{var_name}' chargé depuis euro_merged.csv et resamplé.")
-
-            # Case 2: US or other variables (from /raw)
-            else:
-                file_name = file_mapping.get(var_name)
-                if not file_name:
-                    logging.warning(
-                        f"  -> ATTENTION : '{var_name}' non trouvé dans file_mapping, ignoré."
-                    )
-                    continue
-
-                file_path = data_dir / file_name
-                df_temp = pd.read_csv(file_path, parse_dates=["date"], index_col="date")
-                temp_col_name = df_temp.columns[0]
-                df_temp_renamed = df_temp[[temp_col_name]].rename(columns={temp_col_name: var_name})
-                df_resampled = df_temp_renamed.reindex(master_index, method="ffill")
-                df_final[var_name] = df_resampled[var_name]
-                if verbose:
-                    print(f"  -> OK : '{var_name}' (depuis {file_name}) resamplé et ajouté.")
-
-        except FileNotFoundError:
-            logging.warning(f"  -> ATTENTION : Fichier non trouvé pour {var_name}, ignoré.")
-        except Exception as e:
-            logging.error(f"  -> ERREUR : Impossible de charger '{var_name}': {e}")
-
-    # --- 4. Save the final DataFrame ---
-    output_file_name = "data_for_model.csv"
-    output_path = processed_dir / output_file_name
-
-    if verbose:
-        print("\nÉtape 3 : Sauvegarde du DataFrame final...")
-
-    try:
-        # Ensure the processed directory exists
-        processed_dir.mkdir(parents=True, exist_ok=True)
-
-        # Save the final DataFrame as CSV
-        df_final.to_csv(output_path)
-
-        if verbose:
-            print(f"  -> OK : DataFrame final sauvegardé dans :\n{output_path}")
-
-    except Exception as e:
-        logging.error(
-            f"ERREUR CRITIQUE : Impossible de sauvegarder le DataFrame dans {output_path}: {e}"
-        )
+        logger.info("Loading and processing 'euro_merged.csv'")
+        eu_data_path = processed_dir / "euro_merged.csv"
+        eu_d_frame = pd.read_csv(eu_data_path, index_col="date", parse_dates=True)
+        #logger.info(f"Colonnes trouvées dans euro_merged.csv: {eu_d_frame.columns.tolist()}")
+        eu_d_frame.rename(columns=data_eu, inplace=True)
+        d_frame["euro_data"] = eu_d_frame
+        
+        data_final = pd.concat(d_frame.values(), axis=1, join="outer")
+        data_final = data_final.ffill()
+    except FileNotFoundError as e:
+        logger.error("Raw file missing: %s", data_name)
         raise
+    except Exception as e:
+        logger.error("Error loading raw data: %s", e)
+        raise
+    db = data_final
+    all_vars = [y_var_name] + regressor
+    missing_var = [j for j in all_vars if j not in db.columns]
+    if missing_var:
+        logger.error("Missing columns after transformation: %s", missing_var)
+        raise ValueError(f"Missing columns: {missing_var}")
+    data_final = db[all_vars].copy()
+    data_final = data_final.dropna()
+    logger.info("Build complete. %d final observations.", len(data_final))
 
+    try:
+        logger.info("Saving cache to %s", data_key_path)
+        data_final.to_csv(data_key_path, index=True)
+    except Exception as e:
+        logger.error("Failed to save cache: %s", e)
+
+    return data_final
+
+
+
+def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
+    """
+    Transforms raw daily data into monthly data for the model.
+
+    Economic Methodology:
+    1. Aggregation: 'Last' for stocks/prices, 'Mean' for rates (Yields).
+    2. Stationarity: Calculate changes (YoY for inflation, Returns for FX).
+    3. Spreads: Calculate differentials (US - EU).
+    4. Lag: 1-period shift (t-1) to avoid lookahead bias.
+    We predict the return of month M using data known at the end of M-1.
+
+    Args:
+        data_model (pd.DataFrame): DataFrame containing merged raw columns
+        (EURUSD, US_CPI, EU_CPI, US_TY10, EU_TY10, US_u, fed_ir).
+
+    Returns:
+        pd.DataFrame: Cleaned monthly dataset, ready for training.
+    """
+
+    logger.info("Starting monthly data aggregation and feature engineering...")
+    data_proc = data_model.copy()
+    if "date" in data_proc.columns:
+        logger.info("Column 'date' found. Converting to DatetimeIndex.")
+        data_proc["date"] = pd.to_datetime(data_proc["date"])
+        data_proc = data_proc.set_index("date")
+    elif not isinstance(data_proc.index, pd.DatetimeIndex):
+        logger.info("Index is not a DatetimeIndex. Converting...")
+        data_proc.index = pd.to_datetime(data_proc.index)
+
+    # Check required columns
+    data_model_vars = ["EURUSD", "US_CPI", "EU_CPI", "US_TY10", "EU_TY10", "US_u", "fed_ir"]
+    missing = [c for c in data_model_vars if c not in data_proc.columns]
+    if missing:
+        logger.error("Missing columns for feature engineering: %s", missing)
+        raise ValueError(f"Missing columns: {missing}")
+
+    # Take the last price of the month and calculate monthly return
+    eurusd_monthly = data_proc["EURUSD"].resample("ME").last()
+    y_target = eurusd_monthly.pct_change(1).rename("eurusd")
+
+    # Inflation Spread (YoY Rate - YoY Rate)
+    us_cpi_monthly = data_proc["US_CPI"].resample("ME").last()
+    eu_inflation_yoy = data_proc["EU_CPI"].resample("ME").last()
+    us_inflation_yoy = (us_cpi_monthly.pct_change(12) * 100).rename("US_Inflation_YoY")
+    inflation_spread = (us_inflation_yoy - eu_inflation_yoy).rename("inf_spread")
+
+    # Yield Spread (US Monthly Mean - EU Monthly Mean)
+    us_ty10_monthly = data_proc["US_TY10"].resample("ME").mean()
+    eu_ty10_monthly = data_proc["EU_TY10"].resample("ME").mean()
+    yield_spread = (us_ty10_monthly - eu_ty10_monthly).rename("yield_spread")
+
+    # 3. Monetary policy and labor indicators (Last known value)
+    us_unemployment = data_proc["US_u"].resample("ME").last().rename("us_unemployment")
+    fed_rate = data_proc["fed_ir"].resample("ME").last().rename("fed_rate")
+    logger.info("Applying 1-month lag to features to avoid lookahead bias.")
+    df_final = pd.concat(
+        [
+            y_target,                   # Target (t)
+            inflation_spread.shift(1),  # Feature (t-1)
+            yield_spread.shift(1),      # Feature (t-1)
+            us_unemployment.shift(1),   # Feature (t-1)
+            fed_rate.shift(1),          # Feature (t-1)
+        ],
+        axis=1,
+    )
+
+    # Clean NaNs created by YoY calculation (12 months) and Shift (1 month)
+    initial_len = len(df_final)
+    df_final = df_final.dropna()
+    dropped_len = initial_len - len(df_final)
+
+    logger.info(
+        "Monthly preparation complete. Dropped %d rows (due to lags/diffs). Final shape: %s", 
+        dropped_len, 
+        df_final.shape
+    )
+    
     return df_final

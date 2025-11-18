@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from forexalt.config.paths import DATA_PROCESSED, DATA_RAW
-from forexalt.preprocessing.data_preprocessing import build_data
+from forexalt.config.paths import DATA_PROCESSED, DATA_RAW, data_eu, data_fred, features, y_var_name
+from forexalt.preprocessing.data_preprocessing import data_processing
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(
@@ -73,42 +73,16 @@ def update_database() -> pd.DataFrame:
 
     logger.info("Merged dataset detected: %s", merged_path)
 
-    # 3) Build the final dataset for the forecasting model
-    MASTER_VARIABLE_NAME = "EURUSD"
-
-    FILE_MAPPING = {
-        "EURUSD": "fred_DEXUSEU.csv",
-        "fed_ir": "fred_FEDFUNDS.csv",
-        "US_CPI": "fred_CPIAUCSL.csv",
-        "US_TY10": "fred_DGS10.csv",
-        "US_u": "fred_UNRATE.csv",
-    }
-
-    PROCESSED_COL_MAPPING = {
-        "EU_CPI": "prc_hicp_manr",
-        "EU_TY10": "irt_lt_mcby_m",
-    }
-
-    VARIABLES_REQUIRED = [
-        "EURUSD",
-        "fed_ir",
-        "US_CPI",
-        "US_TY10",
-        "US_u",
-        "EU_CPI",
-        "EU_TY10",
-    ]
-
     logger.info("Building final model dataset...")
 
-    df_final = build_data(
+    df_final = data_processing(
         data_dir=DATA_RAW,
         processed_dir=DATA_PROCESSED,
-        master_variable_name=MASTER_VARIABLE_NAME,
-        file_mapping=FILE_MAPPING,
-        processed_col_mapping=PROCESSED_COL_MAPPING,
-        variables_voulues=VARIABLES_REQUIRED,
-        verbose=False,  # silent by default
+        y_var_name=y_var_name,
+        fata_fred=data_fred,
+        data_eu=data_eu,
+        regressor=features,
+        verbose=True
     )
 
     logger.info(
