@@ -393,7 +393,7 @@ def render_rates(df: pd.DataFrame):
 @st.cache_resource(show_spinner=False)
 def _load_pipeline():
     """Charge linear_model.pkl depuis le package forexalt.models."""
-    model_bytes = files("forexalt.models").joinpath("linear_model.pkl").read_bytes()
+    model_bytes = files("forexalt.models").joinpath("linear_model_v1.pkl").read_bytes()
     return pickle.loads(model_bytes)
 
 
