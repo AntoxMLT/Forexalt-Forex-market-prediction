@@ -1,8 +1,8 @@
-# ============================================================
+# --------------------------------------------------------
 # Update the full macroeconomic database (FRED + Eurostat)
 # and rebuild the merged datasets + final model dataset
 # for the ForeXalt project.
-# ============================================================
+# --------------------------------------------------------
 
 import logging
 import subprocess

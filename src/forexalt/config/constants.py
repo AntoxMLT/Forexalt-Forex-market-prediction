@@ -1,18 +1,21 @@
 """
 Global configuration constants for the ForeXalt project.
 
-This file centralizes:
+This module centralizes:
+
 - Date & timezone settings
 - Eurostat API configuration
 - FRED API configuration
-- Dataset merge settings
-- Visual/chart styling constants
+- FRED merge configuration
+- Dataset builder configuration
+- Chart styling constants
 """
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 import os
+
 from forexalt.config.paths import DATA_PROCESSED
 
 # ─────────────────────────────────────────────────────────────
@@ -119,7 +122,7 @@ FRED_SERIES: dict[str, str] = {
 
 
 # ─────────────────────────────────────────────────────────────
-# Merge configuration
+# EUROSTAT merge configuration
 # ─────────────────────────────────────────────────────────────
 
 EUROSTAT_MERGED_FILES: list[str] = [
@@ -144,13 +147,36 @@ EUROSTAT_SERIES_LABELS = {
 
 PREFERRED_GEOS = ["EU27_2020"]
 
-FRED_MERGED_FILES: list[str] = [
-    f"fred_{code}.csv" for code in FRED_SERIES.keys()
-]
-
 EUROSTAT_MERGED_OUT = DATA_PROCESSED / "euro_merged.csv"
-FRED_MERGED_OUT = DATA_PROCESSED / "fred_merged.csv"
 EURO_FRED_FINAL = DATA_PROCESSED / "euro_fred_final.csv"
+
+
+# ─────────────────────────────────────────────────────────────
+# FRED Merge Configuration
+# ─────────────────────────────────────────────────────────────
+
+# Output CSV name
+FRED_MERGE_OUT_NAME = "fred_merged.csv"
+
+# Minimum date used for filtering in save()
+FRED_MERGE_MIN_DATE = "2015-01-01"
+
+# Default list of raw CSV files to merge
+FRED_MERGE_FILES: list[str] = [f"fred_{code}.csv" for code in FRED_SERIES.keys()]
+
+# Environment variable names (not values)
+ENV_FRED_MERGE_RAW_DIR = "FRED_MERGE_RAW_DIR"
+ENV_FRED_MERGE_OUT = "FRED_MERGE_OUT"
+ENV_FRED_MERGE_FILES = "FRED_MERGE_FILES"
+
+
+
+# ─────────────────────────────────────────────────────────────
+# Dataset builder configuration
+# ─────────────────────────────────────────────────────────────
+
+FINAL_OUTPUT_NAME = "data_for_model.csv"
+EURO_MERGED_FILENAME = "euro_merged.csv"
 
 
 # ─────────────────────────────────────────────────────────────
