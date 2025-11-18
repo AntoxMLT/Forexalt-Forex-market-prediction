@@ -5,6 +5,7 @@
 # model training (Linear Regression), evaluation, and export.
 # ------------------------------------------------------------
 
+import json
 import logging
 import pickle
 from pathlib import Path
@@ -177,10 +178,21 @@ def build_model_pipeline(
     mae = mean_absolute_error(y_test, predictions)
     rmse = np.sqrt(mean_squared_error(y_test, predictions))
 
-    logger.info("Model Performance on Test Set:")
-    logger.info("Out-of-sample R² = %.4f", r2)
-    logger.info("Out-of-sample MAE = %.6f", mae)
-    logger.info("Out-of-sample RMSE = %.6f", rmse)
+    SCRIPT_DIR = Path(__file__).parent
+    METRICS_PATH = SCRIPT_DIR / "linear_model_metrics.json"
+
+    metrics = {
+        "r2": float(r2),
+        "mae": float(mae),
+        "rmse": float(rmse),
+        "n_train": int(len(X_train)),
+        "n_test": int(len(X_test)),
+    }
+
+    with open(METRICS_PATH, "w") as f:
+        json.dump(metrics, f, indent=4)
+
+    logger.info("Saved metrics to %s", METRICS_PATH)
 
     final_model = model_pipeline.named_steps["regressor"]
     logger.info(
@@ -188,7 +200,6 @@ def build_model_pipeline(
     )
 
     # Step 8: Save model to file
-    SCRIPT_DIR = Path(__file__).parent
     SAVE_PATH = SCRIPT_DIR / model_filename
 
     logger.info("Saving trained pipeline to %s", SAVE_PATH)
@@ -198,3 +209,11 @@ def build_model_pipeline(
 
     logger.info("Model pipeline completed successfully.")
     return model_pipeline
+
+
+if __name__ == "__main__":
+    DATA = Path(__file__).resolve().parents[3] / "data" / "processed" / "data_for_model.csv"
+    df = pd.read_csv(DATA)
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+
+    build_model_pipeline(df)

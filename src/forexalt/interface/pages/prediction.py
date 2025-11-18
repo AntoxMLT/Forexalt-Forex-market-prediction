@@ -1,3 +1,4 @@
+import json
 import pickle
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import streamlit as st
 from forexalt.interface.toast import run_with_toast
 from forexalt.models.linear_model import prepare_monthly_data
 
+METRICS_PATH = Path(__file__).resolve().parents[2] / "models" / "linear_model_metrics.json"
 MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "linear_model.pkl"
 
 
@@ -16,6 +18,16 @@ MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / "linear_model.pkl"
 def _load_pipeline():
     """Load the trained sklearn pipeline from disk (cached across reruns)."""
     return pickle.loads(MODEL_PATH.read_bytes())
+
+
+@st.cache_resource(show_spinner=False)
+def load_metrics():
+    if not METRICS_PATH.exists():
+        return None
+    try:
+        return json.loads(METRICS_PATH.read_text())
+    except:
+        return None
 
 
 def get_predict_fn():
@@ -113,6 +125,18 @@ def render_prediction(df: pd.DataFrame) -> None:
     use_overrides = st.checkbox("Use these overrides", value=False)
 
     predict_fn = get_predict_fn()
+
+    metrics = load_metrics()
+
+    if metrics:
+        st.markdown("### 📊 Model Performance on Test Set")
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("R²", f"{metrics['r2']:.4f}")
+        c2.metric("MAE", f"{metrics['mae']:.6f}")
+        c3.metric("RMSE", f"{metrics['rmse']:.6f}")
+    else:
+        st.info("Model performance metrics not found.")
 
     if st.button("Predict t+1", type="primary", use_container_width=True):
 
