@@ -7,9 +7,8 @@ import pandas as pd
 import forexalt.preprocessing.update_database as upd
 
 
-# ---------------------------------------------------------
-# run_step()
-# ---------------------------------------------------------
+# ---- run_step() ----
+
 def test_run_step_calls_subprocess_correctly():
     """run_step() should call subprocess.run() with correct args."""
     with patch("subprocess.run") as mock_run:
@@ -31,9 +30,8 @@ def test_run_step_raises_on_failure():
             raise AssertionError("run_step() should raise CalledProcessError")
 
 
-# ---------------------------------------------------------
-# update_database()
-# ---------------------------------------------------------
+# ---- update_database() ----
+
 def test_update_database_success(tmp_path: Path):
     """
     Verify:
@@ -107,9 +105,8 @@ def test_update_database_pipeline_failure(tmp_path: Path):
             raise AssertionError("update_database() should raise if a pipeline step fails.")
 
 
-# ---------------------------------------------------------
-# CLI wrapper
-# ---------------------------------------------------------
+# ---- CLI wrapper ----
+
 def test_cli_calls_update_database():
     """CLI should invoke update_database()."""
     with patch("forexalt.preprocessing.update_database.update_database") as mock_update:

@@ -7,10 +7,7 @@ import pytest
 
 from forexalt.data_ingestion import eurostat_pipeline as mod
 
-# ==========================================================
-# Helpers
-# ==========================================================
-
+# ---- Helpers ----
 
 def _gz_bytes(data: bytes) -> bytes:
     """Return gzipped payload."""
@@ -32,10 +29,7 @@ class _FakeResp:
             raise mod.requests.HTTPError(f"HTTP {self.status_code}")
 
 
-# ==========================================================
-# Normalize time
-# ==========================================================
-
+# ---- Normalize time ----
 
 class TestNormalizeTime:
     def test_year(self):
@@ -54,10 +48,7 @@ class TestNormalizeTime:
         assert mod._normalize_time("weird") == "weird"
 
 
-# ==========================================================
-# Parse WIDE TSV
-# ==========================================================
-
+# ---- Parse WIDE TSV ----
 
 class TestParseWide:
     def test_parse_basic(self):
@@ -83,10 +74,7 @@ class TestParseWide:
         assert rows["FR"]["2024-02"] == ":"
 
 
-# ==========================================================
-# Merge WIDE
-# ==========================================================
-
+# ---- Merge WIDE ----
 
 class TestMergeWide:
     def test_merge_two_chunks(self):
@@ -107,10 +95,7 @@ class TestMergeWide:
         assert "FR\t1\t:" in merged
 
 
-# ==========================================================
-# Gzip helpers
-# ==========================================================
-
+# ---- Gzip helpers ----
 
 class TestGzipHelpers:
     def test_is_gzip_true(self):
@@ -126,10 +111,7 @@ class TestGzipHelpers:
         assert mod._gunzip_to_text(gz) == txt
 
 
-# ==========================================================
-# Retry logic
-# ==========================================================
-
+# ---- Retry logic ----
 
 class TestRetryingGet:
     def test_retry_transient_then_ok(self, monkeypatch):
@@ -149,10 +131,7 @@ class TestRetryingGet:
         assert calls["n"] == 3
 
 
-# ==========================================================
-# fetch_eurostat_tsv — standard mode
-# ==========================================================
-
+# ---- fetch_eurostat_tsv — standard mode ----
 
 class TestFetchEurostatTsv:
     def test_fetch_standard(self, monkeypatch, tmp_path):
@@ -206,10 +185,7 @@ class TestFetchEurostatTsv:
             mod.fetch_eurostat_tsv(forbidden_code)
 
 
-# ==========================================================
-# Heavy recursive fetch
-# ==========================================================
-
+# ---- Heavy recursive fetch ----
 
 class TestHeavyRecursiveFetch:
     def test_heavy_dataset_triggers_recursive(self, monkeypatch, tmp_path):
@@ -229,10 +205,7 @@ class TestHeavyRecursiveFetch:
         assert result.tsv_path.exists()
 
 
-# ==========================================================
-# run_once()
-# ==========================================================
-
+# ---- run_once() ----
 
 class TestRunOnce:
     def test_run_once_partial_failure(self, monkeypatch, tmp_path, caplog):
@@ -259,10 +232,7 @@ class TestRunOnce:
         assert "errors" in caplog.text.lower()
 
 
-# ==========================================================
-# parse_args()
-# ==========================================================
-
+# ---- parse_args() ----
 
 class TestParseArgs:
     def test_parse_args_no_flags(self):
