@@ -26,7 +26,7 @@ def load_metrics():
         return None
     try:
         return json.loads(METRICS_PATH.read_text())
-    except:
+    except Exception:
         return None
 
 
