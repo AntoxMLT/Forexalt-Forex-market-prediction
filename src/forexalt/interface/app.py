@@ -1,5 +1,6 @@
 import streamlit as st
 
+from forexalt.config.paths import DATA_PROCESSED
 from forexalt.interface.data_loader import load_model_data
 from forexalt.interface.disclaimer import show_disclaimer_once
 from forexalt.interface.pages.home import render_home
@@ -14,10 +15,15 @@ PAGES = (
     {"key": "pred", "label": "Prediction", "emoji": "📈", "href": "?page=pred"},
 )
 
+INPUT_CSV_HISTORIQUE = DATA_PROCESSED / "data_for_model.csv"
+INPUT_CSV_LIVE = DATA_PROCESSED / "df_live_data.csv"
+
 
 def main() -> None:
+    """
+    Orchestrates the Streamlit application flow.
+    """
     apply_global_style()
-
     show_disclaimer_once()
     if st.session_state.get("accepted_disclaimer") is False:
         st.stop()
