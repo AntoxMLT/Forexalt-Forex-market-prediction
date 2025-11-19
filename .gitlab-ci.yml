@@ -1,180 +1,31 @@
-variables:
-  TZ: "Europe/Paris"
-  PIP_DISABLE_PIP_VERSION_CHECK: "1"
-  PYTHONUNBUFFERED: "1"
+stages:
+  - lint
+  - test
 
-stages: [audit, collect, merge]
-
-.default_python:
-  tags: [shell]
+.ci-template:
+  image: python:3.13-slim
+  cache:
+    key: "uv-cache"
+    paths:
+      - .uv-cache
+  variables:
+    UV_CACHE_DIR: .uv-cache
   before_script:
-    - '$ErrorActionPreference = "Stop"'
-    - 'Write-Output "⏱ $(Get-Date -Format o) — Bootstrapping Python env"'
-    - 'python --version'
-    - 'python -m pip install --upgrade pip'
-    - 'pip install requests pandas'
-    - 'New-Item -ItemType Directory -Force -Path data, data/raw, data/processed, data/logs | Out-Null'
-  artifacts:
-    when: always
-    paths:
-      - data/raw/*.tsv
-      - data/raw/*.csv
-      - data/processed/*.csv
-      - data/logs/*.log
-    expire_in: 30 days
+    - apt-get update && apt-get install -y git
+    - python -m pip install --upgrade pip
+    - python -m pip install uv
+    - uv sync --frozen --group dev
 
-# ─────────────────────────────────────────────────────────────
-audit_quality:
-  stage: audit
-  extends: .default_python
-  allow_failure: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE =~ /push|merge_request_event|merge_request_pipeline/'
-      when: always
-    - when: never
+lint:
+  stage: lint
+  extends: .ci-template
   script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$ts   = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - '$log  = "data/logs/audit_{0}.log" -f $ts'
-    - '$json = "data/logs/audit_pip_audit_{0}.json" -f $ts'
-    - 'Write-Output "🔍 Starting quality audit (Poetry)..." | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Installing tools: flake8, bandit, poetry, poetry-plugin-export, pip-audit" | Tee-Object -FilePath $log -Append'
-    - 'pip install flake8 bandit "poetry==2.2.1" "poetry-plugin-export>=1.8.0" pip-audit | Tee-Object -FilePath $log -Append'
-    - 'poetry --version | Tee-Object -FilePath $log -Append'
-    - 'poetry self show plugins | Tee-Object -FilePath $log -Append'
-    - 'flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Performing security audit (bandit)" | Tee-Object -FilePath $log -Append'
-    - 'bandit -r src/ -ll -ii -x tests | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Ensuring poetry.lock exists" | Tee-Object -FilePath $log -Append'
-    - 'if (!(Test-Path "poetry.lock")) { Write-Output "poetry.lock not found → running poetry lock"; poetry lock --no-interaction | Tee-Object -FilePath $log -Append }'
-    - 'Write-Output "▶ Exporting Poetry dependencies (main) to req.lock" | Tee-Object -FilePath $log -Append'
-    - 'poetry export -f requirements.txt -o req.lock --without-hashes | Tee-Object -FilePath $log -Append'
-    - 'Write-Output "▶ Auditing dependencies with pip-audit (main)" | Tee-Object -FilePath $log -Append'
-    - 'pip-audit -r req.lock | Tee-Object -FilePath $log -Append'
-    - '$exitAudit = $LASTEXITCODE'
-    - 'pip-audit -r req.lock -f json -o $json'
-    - 'if ($exitAudit -ne 0) {'
-    - '  Write-Output "⚠️ pip-audit reported vulnerabilities (exit=$exitAudit) — not failing pipeline" | Tee-Object -FilePath $log -Append'
-    - '  $global:LASTEXITCODE = 0'
-    - '}'
-  artifacts:
-    when: always
-    paths:
-      - req.lock
-      - data/logs/audit_*.log
-      - data/logs/audit_pip_audit_*.json
-    expire_in: 30 days
+    - uv run pre-commit run --all-files --show-diff-on-failure
+  allow_failure: false
 
-# ─────────────────────────────────────────────────────────────
-ping-runner:
-  stage: collect
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
+test:
+  stage: test
+  extends: .ci-template
   script:
-    - '$ErrorActionPreference = "Stop"'
-    - 'Write-Output "Runner is alive"'
-    - 'Get-ComputerInfo | Select-Object OsName, OsVersion, WindowsProductName, CsSystemType | Format-List'
-    - 'python --version'
-
-# ─────────────────────────────────────────────────────────────
-collect:eurostat:
-  stage: collect
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-  script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/collect_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat ingest" | Out-File -FilePath $log -Append'
-    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/data_ingestion/eurostat_pipeline.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
-    - 'if ($code -ne 0) { exit $code }'
-  artifacts:
-    paths:
-      - data/raw/*.tsv
-
-collect:fred:
-  stage: collect
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-  script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/collect_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - '$start = if ($env:FRED_START_DATE) { $env:FRED_START_DATE } else { "2015-01-01" }'
-    - '$out   = if ($env:FRED_OUT_DIR)     { $env:FRED_OUT_DIR }     else { "data/raw" }'
-    - 'Write-Output "▶ FRED collect (start=$start, out=$out)" | Out-File -FilePath $log -Append'
-    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/data_ingestion/fred_pipeline.py --start "$start" --out "$out" *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
-    - 'if ($code -ne 0) { exit $code }'
-  artifacts:
-    paths:
-      - data/raw/*.csv
-
-# ─────────────────────────────────────────────────────────────
-merge:eurostat:
-  stage: merge
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-  needs:
-    - job: collect:eurostat
-      artifacts: true
-  script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/merge_eurostat_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat merge" | Out-File -FilePath $log -Append'
-    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/eurostat_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
-    - 'if ($code -ne 0) { exit $code }'
-  artifacts:
-    paths:
-      - data/processed/euro_merged.csv
-
-merge:fred:
-  stage: merge
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-  needs:
-    - job: collect:fred
-      artifacts: true
-  script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/merge_fred_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ FRED merge" | Out-File -FilePath $log -Append'
-    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/fred_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
-    - 'if ($code -ne 0) { exit $code }'
-  artifacts:
-    paths:
-      - data/processed/fred_merged.csv
-
-merge:final:
-  stage: merge
-  extends: .default_python
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
-      when: always
-    - when: never
-  needs:
-    - job: merge:eurostat
-      artifacts: true
-    - job: merge:fred
-      artifacts: true
-  script:
-    - '$ErrorActionPreference = "Stop"'
-    - '$log = "data/logs/merge_final_{0}.log" -f (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")'
-    - 'Write-Output "▶ Eurostat + FRED final merge" | Out-File -FilePath $log -Append'
-    - '$old=$ErrorActionPreference; $ErrorActionPreference="Continue"; python src/preprocessing/euro_fred_merged.py *>> $log; $code=$LASTEXITCODE; $ErrorActionPreference=$old'
-    - 'if ($code -ne 0) { exit $code }'
-  artifacts:
-    paths:
-      - data/processed/euro_fred_final.csv
+    - uv run pytest --maxfail=3 --disable-warnings
+  allow_failure: false
