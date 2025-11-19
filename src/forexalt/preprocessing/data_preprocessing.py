@@ -15,10 +15,6 @@ if not logger.hasHandlers():
     handler.setFormatter(formatter)
     logger.addHandler(handler)
 
-from forexalt.config.constants import (
-    EURO_MERGED_FILENAME,
-    FINAL_OUTPUT_NAME,
-)
 
 logger = logging.getLogger(__name__)
 

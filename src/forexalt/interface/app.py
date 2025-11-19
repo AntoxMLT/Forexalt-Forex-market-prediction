@@ -1,13 +1,14 @@
 import streamlit as st
 
+from forexalt.config.paths import DATA_PROCESSED
 from forexalt.interface.data_loader import load_model_data
 from forexalt.interface.disclaimer import show_disclaimer_once
 from forexalt.interface.pages.home import render_home
 from forexalt.interface.pages.prediction import render_prediction
 from forexalt.interface.pages.rates import render_rates
 from forexalt.interface.routing import qp_get
-from forexalt.config.paths import DATA_PROCESSED
 from forexalt.interface.style import apply_global_style, render_left_rail
+
 PAGES = (
     {"key": "home", "label": "ForeXalt", "emoji": "🏠", "href": "?page=home"},
     {"key": "rates", "label": "Data Vizualisation", "emoji": "📊", "href": "?page=rates"},

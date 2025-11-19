@@ -1,17 +1,15 @@
 import json
-import pickle
-import yfinance as yf
-from pathlib import Path
 import logging
-from forexalt.config.paths import DATA_PROCESSED
+import pickle
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import tensorflow as tf
-from importlib.resources import files 
+
 from forexalt.interface.toast import run_with_toast
-from forexalt.preprocessing.data_preprocessing import Lstm_data
 
 logger = logging.getLogger(__name__)
 project_root = Path(__file__).resolve().parents[3]
@@ -27,8 +25,8 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 MODEL_NAME = "lstm_model"
-MODEL_PATH = Path(__file__).resolve().parents[2] /  "models" / f"{MODEL_NAME}.keras"
-SCALER_PATH = Path(__file__).resolve().parents[2] /  "models" / "lstm_scaler.pkl"
+MODEL_PATH = Path(__file__).resolve().parents[2] / "models" / f"{MODEL_NAME}.keras"
+SCALER_PATH = Path(__file__).resolve().parents[2] / "models" / "lstm_scaler.pkl"
 METRICS_PATH = Path(__file__).resolve().parents[2] / "models" / "lstm_model_metrics.json"
 SEQ_LEN = 60
 TARGET_IDX = 0
@@ -40,13 +38,13 @@ def _load_lstm_assets():
     if not MODEL_PATH.exists():
         st.error(f"Keras Model not found at: {MODEL_PATH}")
         raise FileNotFoundError(f"Keras Model not found at: {MODEL_PATH}")
-        
-    model = tf.keras.models.load_model(str(MODEL_PATH)) 
+
+    model = tf.keras.models.load_model(str(MODEL_PATH))
     if not SCALER_PATH.exists():
         st.error(f"Scaler not found at: {SCALER_PATH}")
         raise FileNotFoundError(f"Scaler not found at: {SCALER_PATH}")
 
-    with open(SCALER_PATH, 'rb') as f:
+    with open(SCALER_PATH, "rb") as f:
         scaler = pickle.load(f)
 
     return model, scaler
@@ -60,12 +58,13 @@ def load_metrics():
         return json.loads(METRICS_PATH.read_text())
     except Exception:
         return None
-    
+
+
 # Dans src/forexalt/preprocessing/data_preprocessing.py
 
 # --- Assurez-vous que ces imports sont bien en haut du fichier ---
-import pandas as pd
 # ... (autres imports)
+
 
 def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     logger.info("Running daily feature engineering and hybrid lagging...")
@@ -91,44 +90,48 @@ def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
 
     df_daily = pd.concat(
         [
-            y_targ, 
-            inf_spread.shift(MACRO_LAG), 
-            unemp.shift(MACRO_LAG), 
+            y_targ,
+            inf_spread.shift(MACRO_LAG),
+            unemp.shift(MACRO_LAG),
             yield_spread.shift(MARKET_LAG),
-            fed.shift(MARKET_LAG)
+            fed.shift(MARKET_LAG),
         ],
-        axis=1
+        axis=1,
     )
-    df_daily = df_daily.dropna() 
-    
+    df_daily = df_daily.dropna()
+
     return df_daily
+
 
 def get_predict_fn():
     """
     Build and return a prediction function using the trained LSTM model.
-    The function performs feature engineering, scaling, tensor reshape, 
+    The function performs feature engineering, scaling, tensor reshape,
     prediction, and inverse transformation.
     """
     model, scaler = _load_lstm_assets()
     N_FEATURES = model.input_shape[2]
 
     def _predict_next(df_raw: pd.DataFrame) -> tuple[float, float]:
-        base_processed_df = prepare_daily_features(df_raw) 
-        X_current = base_processed_df.tail(SEQ_LEN).values 
-        
+        base_processed_df = prepare_daily_features(df_raw)
+        X_current = base_processed_df.tail(SEQ_LEN).values
+
         if len(X_current) < SEQ_LEN:
-            raise ValueError(f"Insufficient history. Requires {SEQ_LEN} days, found {len(X_current)}.")
+            raise ValueError(
+                f"Insufficient history. Requires {SEQ_LEN} days, found {len(X_current)}."
+            )
         X_scaled = scaler.transform(X_current)
-        X_tensor = X_scaled[np.newaxis, :, :] 
-        p_t1_scaled = model.predict(X_tensor, verbose=0)[0, 0] 
+        X_tensor = X_scaled[np.newaxis, :, :]
+        p_t1_scaled = model.predict(X_tensor, verbose=0)[0, 0]
         dummy_pred = np.zeros((1, N_FEATURES))
         dummy_pred[0, TARGET_IDX] = p_t1_scaled
         p_t1_pred_unscaled = scaler.inverse_transform(dummy_pred)[0, TARGET_IDX]
         p_t = float(df_raw["EURUSD"].dropna().iloc[-1])
-        r_hat_unscaled = (p_t1_pred_unscaled / p_t) - 1 
+        r_hat_unscaled = (p_t1_pred_unscaled / p_t) - 1
         return float(p_t1_pred_unscaled), float(r_hat_unscaled)
 
     return _predict_next
+
 
 def render_prediction(df: pd.DataFrame) -> None:
     """
@@ -138,7 +141,7 @@ def render_prediction(df: pd.DataFrame) -> None:
     """
     st.markdown(
         '<div class="fx-hero"><h1>📈 EUR/USD Prediction</h1>'
-        "<p>Executing the LSTM model for pricing.</p>", 
+        "<p>Executing the LSTM model for pricing.</p>",
         unsafe_allow_html=True,
     )
 
@@ -156,7 +159,7 @@ def render_prediction(df: pd.DataFrame) -> None:
             return
 
     if not MODEL_PATH.exists() or not SCALER_PATH.exists():
-        st.error(f"Model/Scaler files not found. Ensure paths are correct.")
+        st.error("Model/Scaler files not found. Ensure paths are correct.")
         return
     last = df.iloc[-1]
     v_cpi = float(last.get("US_CPI", 0.0))
@@ -200,6 +203,7 @@ def render_prediction(df: pd.DataFrame) -> None:
         st.info("Model performance metrics not found.")
 
     if st.button("Predict j+1", type="primary", use_container_width=True):
+
         def _predict():
             df_use = df.copy()
             if use_overrides:
@@ -217,15 +221,21 @@ def render_prediction(df: pd.DataFrame) -> None:
         except ValueError as e:
             st.error(f"Prediction Error: {e}")
             return
-        st.success(f"Predicted EUR/USD at j+1: **{p_j1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last price)")
+        st.success(
+            f"Predicted EUR/USD at j+1: **{p_j1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last price)"
+        )
         lookback = min(200, len(df))
         df_hist = df.iloc[-lookback:].copy()
-        df_hist["date"] = pd.to_datetime(df_hist["date"]) 
+        df_hist["date"] = pd.to_datetime(df_hist["date"])
         hist_x = df_hist["date"]
         hist_y = df_hist["EURUSD"].astype(float)
         last_date = df_hist["date"].iloc[-1]
 
-        freq = df_hist["date"].diff().dropna().mode().iloc[0] if len(df_hist["date"]) >= 2 else pd.Timedelta(days=1)
+        freq = (
+            df_hist["date"].diff().dropna().mode().iloc[0]
+            if len(df_hist["date"]) >= 2
+            else pd.Timedelta(days=1)
+        )
         j1 = last_date + freq
         fig = go.Figure()
         fig.add_trace(
@@ -233,7 +243,7 @@ def render_prediction(df: pd.DataFrame) -> None:
                 x=hist_x,
                 y=hist_y,
                 mode="lines",
-                line=dict(color='#0077b6', width=2),
+                line=dict(color="#0077b6", width=2),
                 name="EUR/USD History",
             )
         )
@@ -242,33 +252,35 @@ def render_prediction(df: pd.DataFrame) -> None:
                 x=[j1],
                 y=[p_j1],
                 mode="markers",
-                marker=dict(size=12, color='#f03e3e', symbol='circle-open', line=dict(width=2, color='#f03e3e')),
+                marker=dict(
+                    size=12,
+                    color="#f03e3e",
+                    symbol="circle-open",
+                    line=dict(width=2, color="#f03e3e"),
+                ),
                 name="Prediction j+1",
                 hoverinfo="text",
-                hovertext=f"Predicted: {p_j1:.5f}"
-        ))
+                hovertext=f"Predicted: {p_j1:.5f}",
+            )
+        )
 
         fig.add_annotation(
-            x=j1, 
+            x=j1,
             y=p_j1,
             text=f"Prediction: {p_j1:.5f}",
             showarrow=True,
-            font=dict(
-                family="sans serif",
-                size=12,
-                color="#ffffff"
-            ),
+            font=dict(family="sans serif", size=12, color="#ffffff"),
             align="center",
             arrowhead=2,
             arrowsize=1,
             arrowwidth=2,
-            arrowcolor="#f03e3e", 
-            ax=0, 
-            ay=-40, 
-            bgcolor="rgba(240, 62, 62, 0.8)", 
+            arrowcolor="#f03e3e",
+            ax=0,
+            ay=-40,
+            bgcolor="rgba(240, 62, 62, 0.8)",
             bordercolor="#c7c7c7",
             borderwidth=1,
-            borderpad=4
+            borderpad=4,
         )
         fig.update_layout(
             title="EUR/USD Observations and Prediction (j+1)",
@@ -285,7 +297,7 @@ def render_prediction(df: pd.DataFrame) -> None:
             height=520,
             margin=dict(l=40, r=20, t=60, b=40),
         )
-        
+
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("Click **Predict j+1** to run the model on the latest data.")
