@@ -23,6 +23,7 @@ dependencies = [
   "pywebview>=6.0",
   "fastparquet>=2024.5",
   "tensorflow>=2.20.0",
+  "yfinance>=0.2.66",
 ]
 
 [project.optional-dependencies]
