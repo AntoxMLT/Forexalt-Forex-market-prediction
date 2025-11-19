@@ -46,7 +46,7 @@ docker compose down
 
 1. Install **Python 3.13+**: From [Python.org](https://www.python.org/).
 
-2. Install **UV**: From [https://python-poetry.org](https://python-poetry.org/docs/#installation).
+2. Install **UV**: From [https://docs.astral.sh/uv](https://docs.astral.sh/uv).
 
 
 3. Clone the Git repository to your local machine and move there:

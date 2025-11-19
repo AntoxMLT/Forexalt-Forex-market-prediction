@@ -60,12 +60,6 @@ def load_metrics():
         return None
 
 
-# Dans src/forexalt/preprocessing/data_preprocessing.py
-
-# --- Assurez-vous que ces imports sont bien en haut du fichier ---
-# ... (autres imports)
-
-
 def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     logger.info("Running daily feature engineering and hybrid lagging...")
     data_proc = df.copy()
