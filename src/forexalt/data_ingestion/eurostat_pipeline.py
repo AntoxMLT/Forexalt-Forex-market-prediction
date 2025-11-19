@@ -1,111 +1,94 @@
-# ============================================================
-# Download and update macroeconomic datasets from EUROSTAT API
-# for the ForeXalt project. Handles data extraction, decompression,
-# and storage in the raw database folder (/data/raw).
-# ============================================================
-
-from __future__ import annotations
-
 import argparse
 import gzip
 import logging
-import os
 import re
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import requests
 from requests import Response
 
+from forexalt.config.constants import (
+    ALLOW_NO_PERIOD_RETRY,
+    DEFAULT_TIMEOUT,
+    EUROSTAT_DATASETS,
+    EUROSTAT_URL_NO_PERIOD,
+    EUROSTAT_URL_WITH_PERIOD,
+    MAX_RETRIES,
+    RETRY_BACKOFF_SECONDS,
+    START_YEAR,
+    TODAY,
+)
 from forexalt.config.paths import DATA_RAW
 
-RAW_DIR = DATA_RAW
-RAW_DIR.mkdir(parents=True, exist_ok=True)
-
-START_YEAR = int(os.getenv("EUROSTAT_START_YEAR", "2015"))
-PARIS_TZ = ZoneInfo("Europe/Paris")
-TODAY = datetime.now(PARIS_TZ)
-
-URL_BASE = "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{code}"
-URL_WITH_PERIOD = URL_BASE + "?format=TSV&compressed=true"
-URL_NO_PERIOD = URL_BASE + "?format=TSV&compressed=true"
-
-_default_datasets = [
-    "prc_hicp_manr",
-    "tec00001",
-    "sts_inpr_m",
-    "sts_trtu_m",
-    "irt_st_m",
-    "irt_lt_mcby_m",
-    "tps00203",
-]
-_env_ds = os.getenv("EUROSTAT_DATASETS", "").strip()
-DATASETS: list[str] = (
-    [s.strip() for s in _env_ds.split(",") if s.strip()] if _env_ds else _default_datasets
-)
-
-ALLOW_NO_PERIOD_RETRY = {"prc_hicp_manr"}
-
-DEFAULT_TIMEOUT = 120
-MAX_RETRIES = 3
-RETRY_BACKOFF_SECONDS = 1.5
-
+logger = logging.getLogger("eurostat_ingest")
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
     handlers=[logging.StreamHandler(sys.stdout)],
 )
-logger = logging.getLogger("eurostat_ingest_ci")
 
 
+# ---- Dataclasses ----
 @dataclass(frozen=True)
 class TsvResult:
-    """Represents a successfully written TSV path."""
+    """Represents a successfully produced TSV file."""
 
     tsv_path: Path
 
 
+# ---- HTTP utilities ----
 def _http_get(url: str, timeout: int = DEFAULT_TIMEOUT) -> Response:
-    resp = requests.get(url, stream=False, timeout=timeout)
+    """Send a GET request and raise an error on failure."""
+    resp = requests.get(url, timeout=timeout)
     resp.raise_for_status()
     return resp
 
 
 def _retrying_get(url: str) -> Response:
-    last_exc: Exception | None = None
+    """Retry HTTP GET several times with exponential backoff."""
+    last_exc = None
+
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             return _http_get(url)
         except (requests.HTTPError, requests.RequestException) as exc:
             last_exc = exc
-            logger.warning("GET failed (%s/%s) for %s: %s", attempt, MAX_RETRIES, url, exc)
+            logger.warning(
+                "GET failed (%s/%s) for %s: %s",
+                attempt,
+                MAX_RETRIES,
+                url,
+                exc,
+            )
             if attempt < MAX_RETRIES:
                 time.sleep(RETRY_BACKOFF_SECONDS * attempt)
-    if last_exc is not None:
-        raise last_exc
-    raise RuntimeError("Unexpected state: no exception captured but retry failed")
+
+    raise last_exc or RuntimeError("Unexpected retry state")
 
 
+# ---- Gzip utilities ----
 def _is_gzip(data: bytes) -> bool:
-    return len(data) >= 2 and data[0] == 0x1F and data[1] == 0x8B
+    """Return True if payload begins with gzip signature bytes."""
+    return data.startswith(b"\x1f\x8b")
 
 
 def _gunzip_to_text(data: bytes) -> str:
+    """Decode gzip-compressed Eurostat payload."""
     with gzip.GzipFile(fileobj=BytesIO(data)) as gz:
         return gz.read().decode("utf-8", errors="replace")
 
 
 def _write_text(path: Path, text: str) -> None:
+    """Write plain text to file and ensure parent folder exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as f:
-        f.write(text)
+    path.write_text(text, encoding="utf-8")
 
 
+# ---- Period utilities ----
 def _half_year_windows(year: int) -> list[tuple[str, str]]:
     return [(f"{year}-01", f"{year}-06"), (f"{year}-07", f"{year}-12")]
 
@@ -123,10 +106,13 @@ def _month_windows(year: int) -> list[tuple[str, str]]:
     return [(f"{year}-{m:02d}", f"{year}-{m:02d}") for m in range(1, 13)]
 
 
+# ---- Eurostat download helpers ----
 def _build_url(code: str, start: str | None, end: str | None) -> str:
+    """Build Eurostat SDMX URL."""
     if start is None and end is None:
-        return URL_NO_PERIOD.format(code=code)
-    url = URL_WITH_PERIOD.format(code=code)
+        return EUROSTAT_URL_NO_PERIOD.format(code=code)
+
+    url = EUROSTAT_URL_WITH_PERIOD.format(code=code)
     if start:
         url += f"&startPeriod={start}"
     if end:
@@ -135,111 +121,102 @@ def _build_url(code: str, start: str | None, end: str | None) -> str:
 
 
 def _download_sdmx(code: str, start: str | None, end: str | None) -> bytes:
+    """Download an SDMX gzip blob for a given period."""
     url = _build_url(code, start, end)
     label = f"{start or ''}..{end or ''}".strip(".")
     logger.info("Downloading %s [%s] from %s", code, label, url)
     return _retrying_get(url).content
 
 
+# ---- TSV parsing & merging ----
+def _normalize_time(raw: str) -> str:
+    """Normalize Eurostat times (YYYY, YYYY-MM, YYYYQx, YYYYMx)."""
+    if re.fullmatch(r"\d{4}$", raw):
+        return raw
+    if re.fullmatch(r"\d{4}-\d{2}$", raw):
+        return raw
+    if re.fullmatch(r"\d{4}M\d{2}$", raw):  # monthly
+        return f"{raw[:4]}-{raw[-2:]}"
+    if re.fullmatch(r"\d{4}Q[1-4]$", raw):  # quarterly
+        mapping = {"1": "01", "2": "04", "3": "07", "4": "10"}
+        return f"{raw[:4]}-{mapping[raw[-1]]}"
+    return raw
+
+
 def _parse_wide(tsv_text: str) -> tuple[str, list[str], dict[str, dict[str, str]]]:
-    """
-    Returns: (key_header, time_cols, rows_map)
-      - key_header: first column header (e.g. "s_adj,unit,nace_r2,geo\\time")
-      - time_cols : list of time column names in this chunk
-      - rows_map  : key -> { time -> cell_text }
-    """
+    """Parse a Eurostat WIDE TSV block."""
     lines = tsv_text.splitlines()
     if not lines:
         return "", [], {}
 
-    header_cells = lines[0].split("\t")
-    key_header = header_cells[0]
-    time_cols = header_cells[1:]
+    header = lines[0].split("\t")
+    key_header = header[0]
+    time_cols = [_normalize_time(c.strip()) for c in header[1:]]
 
-    rows_map: dict[str, dict[str, str]] = {}
+    rows: dict[str, dict[str, str]] = {}
     for line in lines[1:]:
         if not line:
             continue
         cells = line.split("\t")
-        key = cells[0]
+        key = cells[0].strip()
         values = cells[1:]
-        row = rows_map.setdefault(key, {})
-        for t, val in zip(time_cols, values, strict=False):
-            row[t] = val
-    return key_header, time_cols, rows_map
+        row = rows.setdefault(key, {})
+        for t, v in zip(time_cols, values, strict=False):
+            row[t] = v.strip()
 
-
-def _normalize_time(s: str) -> str:
-    s = s.strip()
-    if re.fullmatch(r"\d{4}$", s):
-        return s
-    if re.fullmatch(r"\d{4}-\d{2}$", s):
-        return s
-    if re.fullmatch(r"\d{4}M\d{2}$", s):
-        return f"{s[:4]}-{s[-2:]}"
-    if re.fullmatch(r"\d{4}Q[1-4]$", s):
-        q = int(s[-1])
-        month = {1: "01", 2: "04", 3: "07", 4: "10"}[q]
-        return f"{s[:4]}-{month}"
-    return s
+    return key_header, time_cols, rows
 
 
 def _time_key(t: str) -> tuple[int, int]:
-    """Sort helper: 'YYYY' → (YYYY, 0), 'YYYY-MM' → (YYYY, MM)."""
+    """Sorting key for time columns."""
     if "-" in t:
         y, m = t.split("-")
-        return (int(y), int(m))
-    return (int(t), 0)
+        return int(y), int(m)
+    return int(t), 0
 
 
 def _merge_wide(chunks: list[str]) -> str:
-    """
-    Merge multiple Eurostat-wide TSV chunks:
-      - union of all time columns,
-      - accumulate cells per row key,
-      - write with sorted time columns.
-    """
-    key_header_global: str | None = None
-    all_times: set[str] = set()
+    """Merge multiple Eurostat WIDE TSV fragments."""
+    key_header_global = None
+    all_times = set()
     rows_global: dict[str, dict[str, str]] = {}
 
     for txt in chunks:
         key_header, times, rows = _parse_wide(txt)
         if key_header and key_header_global is None:
             key_header_global = key_header
+
         all_times.update(times)
+
         for k, kv in rows.items():
-            tgt = rows_global.setdefault(k, {})
-            tgt.update(kv)
+            rows_global.setdefault(k, {}).update(kv)
 
     if key_header_global is None:
-        raise RuntimeError("No header found while merging chunks.")
+        raise RuntimeError("No TSV header found in chunks.")
 
     times_sorted = sorted(all_times, key=_time_key)
 
-    out_lines: list[str] = []
-    out_lines.append("\t".join([key_header_global] + times_sorted))
-    for key in sorted(rows_global.keys()):
-        row_cells = [rows_global[key].get(t, ":") for t in times_sorted]
-        out_lines.append("\t".join([key] + row_cells))
+    out = ["\t".join([key_header_global] + times_sorted)]
+    for key in sorted(rows_global):
+        row = [rows_global[key].get(t, ":") for t in times_sorted]
+        out.append("\t".join([key] + row))
 
-    return "\n".join(out_lines) + "\n"
+    return "\n".join(out) + "\n"
 
 
+# ----- Recursive fetch for large datasets ----
 def _collect_texts_for_year(code: str, year: int) -> list[str]:
-    """
-    Try year → half → quarter → month until we get gzipped TSV(s).
-    Returns a list of TSV texts for that year.
-    """
+    """Try year → half-year → quarter → month until a valid gzip is found."""
     texts: list[str] = []
 
+    # Try the full year
     data = _download_sdmx(code, f"{year}-01", f"{year}-12")
     if _is_gzip(data):
-        texts.append(_gunzip_to_text(data))
-        return texts
+        return [_gunzip_to_text(data)]
 
-    logger.warning("Non-gzip for %s in %s — trying half-years", code, year)
+    logger.warning("Non-gzip for %s in %s — trying halves", code, year)
 
+    # Split in halves → quarters → months
     for hs, he in _half_year_windows(year):
         d = _download_sdmx(code, hs, he)
         if _is_gzip(d):
@@ -248,19 +225,26 @@ def _collect_texts_for_year(code: str, year: int) -> list[str]:
 
         logger.warning("Non-gzip for %s in %s [%s..%s] — trying quarters", code, year, hs, he)
 
-        for qs, qe in [w for w in _quarter_windows(year) if w[0] >= hs and w[1] <= he]:
+        for qs, qe in [w for w in _quarter_windows(year) if hs <= w[0] and w[1] <= he]:
             dq = _download_sdmx(code, qs, qe)
             if _is_gzip(dq):
                 texts.append(_gunzip_to_text(dq))
                 continue
 
-            logger.warning("Non-gzip for %s in %s [%s..%s] — trying months", code, year, qs, qe)
-            for ms, me in [w for w in _month_windows(year) if qs <= w[0] <= w[1] <= qe]:
+            logger.warning(
+                "Non-gzip for %s in %s [%s..%s] — trying months",
+                code,
+                year,
+                qs,
+                qe,
+            )
+
+            for ms, me in [w for w in _month_windows(year) if qs <= w[0] and w[1] <= qe]:
                 dm = _download_sdmx(code, ms, me)
                 if not _is_gzip(dm):
                     preview = dm[:400].decode(errors="replace")
                     raise RuntimeError(
-                        f"Response not gzipped for {code} [{ms}..{me}] (preview): {preview}"
+                        f"Response not gzipped for {code} [{ms}..{me}] (preview: {preview})"
                     )
                 texts.append(_gunzip_to_text(dm))
 
@@ -268,93 +252,93 @@ def _collect_texts_for_year(code: str, year: int) -> list[str]:
 
 
 def _fetch_recursive_wide(code: str, out_path: Path) -> None:
-    """
-    Fetch a heavy dataset (year → half → quarter → month) and merge in WIDE format.
-    """
+    """Fetch a large dataset piecewise and merge all chunks in WIDE format."""
     chunks: list[str] = []
+
+    # Past years
     for year in range(START_YEAR, TODAY.year):
         chunks.extend(_collect_texts_for_year(code, year))
 
+    # Current year
     cur_start = f"{TODAY.year}-01"
     data = _download_sdmx(code, cur_start, None)
     if _is_gzip(data):
         chunks.append(_gunzip_to_text(data))
     else:
-        logger.warning("Non-gzip for %s in current year — splitting within current year", code)
+        logger.warning("Non-gzip for %s in current year — splitting further", code)
         chunks.extend(_collect_texts_for_year(code, TODAY.year))
 
-    final_text = _merge_wide(chunks)
-    _write_text(out_path, final_text)
+    final = _merge_wide(chunks)
+    _write_text(out_path, final)
 
 
+# ---- Public entrypoint ----
 def fetch_eurostat_tsv(code: str) -> TsvResult:
-    """
-    Download gzipped TSV for `code`, write `<code>.tsv`.
+    """Download and store Eurostat TSV for a given code."""
+    out_path = DATA_RAW / f"{code}.tsv"
 
-    - Heavy datasets (sts_inpr_m, sts_trtu_m): recursive split + WIDE merge.
-    - Others: single-shot (startPeriod START_YEAR); optional no-period retry.
-    """
-    out_path = RAW_DIR / f"{code}.tsv"
-
+    # Heavy recursive datasets
     if code in {"sts_inpr_m", "sts_trtu_m"}:
         _fetch_recursive_wide(code, out_path)
         logger.info("Wrote %s", out_path)
-        return TsvResult(tsv_path=out_path)
+        return TsvResult(out_path)
 
+    # Standard one-shot mode
     url = _build_url(code, f"{START_YEAR}-01", None)
     logger.info("Downloading %s from %s", code, url)
+
     try:
         data = _retrying_get(url).content
         if not _is_gzip(data):
-            raise RuntimeError(
-                f"Response not gzipped for {code} (preview): {data[:400].decode(errors='replace')}"
-            )
+            raise RuntimeError("Response not gzipped (startPeriod)")
         _write_text(out_path, _gunzip_to_text(data))
-        logger.info("Wrote %s", out_path)
-        return TsvResult(tsv_path=out_path)
+        return TsvResult(out_path)
+
     except Exception as exc:
         logger.warning("With startPeriod failed for %s: %s", code, exc)
         if code not in ALLOW_NO_PERIOD_RETRY:
-            raise
+            raise ValueError(f"Retry without startPeriod is forbidden for {code}") from exc
 
+    # Retry without period
     url2 = _build_url(code, None, None)
     logger.info("Retry without startPeriod → %s", url2)
     data2 = _retrying_get(url2).content
     if not _is_gzip(data2):
-        raise RuntimeError(
-            f"Response not gzipped (no-period) for {code} (preview): {data2[:400].decode(errors='replace')}"
-        )
+        raise RuntimeError("Response not gzipped (no-period)")
     _write_text(out_path, _gunzip_to_text(data2))
-    logger.info("Wrote %s", out_path)
-    return TsvResult(tsv_path=out_path)
+    return TsvResult(out_path)
 
 
+# ---- CLI ----
 def run_once() -> None:
-    had_errors = False
+    """Run full ingestion on all configured datasets."""
     logger.info(
-        "Starting Eurostat ingestion (datasets=%s, start_year=%s)", ",".join(DATASETS), START_YEAR
+        "Starting Eurostat ingestion (datasets=%s, start_year=%s)",
+        ",".join(EUROSTAT_DATASETS),
+        START_YEAR,
     )
-    for code in DATASETS:
+
+    errors = False
+    for code in EUROSTAT_DATASETS:
         try:
             fetch_eurostat_tsv(code)
         except Exception as exc:
-            had_errors = True
+            errors = True
             logger.error("FAIL %s: %s", code, exc)
-    if had_errors:
+
+    if errors:
         logger.warning("Ingestion finished with errors")
     else:
         logger.info("Ingestion finished successfully")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Eurostat TSV ingest — one-shot (GitLab CI Schedules)."
-    )
-    return parser.parse_args()
+    """Parse CLI arguments (no flags for now)."""
+    return argparse.ArgumentParser(description="Eurostat TSV ingestion script.").parse_args()
 
 
 def main() -> None:
-    _ = parse_args()
+    parse_args()
     run_once()
 
 

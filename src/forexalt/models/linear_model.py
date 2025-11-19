@@ -140,3 +140,11 @@ def make_linear_reg(
 
     logger.info("Model pipeline completed successfully.")
     return model_pipeline
+
+
+if __name__ == "__main__":
+    DATA = Path(__file__).resolve().parents[3] / "data" / "processed" / "data_for_model.csv"
+    df = pd.read_csv(DATA)
+    df["date"] = pd.to_datetime(df["date"], errors="coerce")
+
+    make_linear_reg(df)

@@ -1,33 +1,24 @@
-from __future__ import annotations
-
-import pickle
-import subprocess
-import sys
-from datetime import timedelta
-from importlib.resources import files
-
-import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
+import pandas as pd
+from forexalt.interface.data_loader import load_model_data
+from forexalt.interface.disclaimer import show_disclaimer_once
+from forexalt.interface.pages.home import render_home
+from forexalt.interface.pages.prediction import render_prediction
+from forexalt.interface.pages.rates import render_rates
+from forexalt.interface.routing import qp_get
+from forexalt.interface.style import apply_global_style, render_left_rail
 
-from forexalt.analysis.trend_plot import (
-    plot_exchange_rate,
-    plot_macro_group,
-    plot_stationary_spread,
+PAGES = (
+    {"key": "home", "label": "ForeXalt", "emoji": "🏠", "href": "?page=home"},
+    {"key": "rates", "label": "Data Vizualisation", "emoji": "📊", "href": "?page=rates"},
+    {"key": "pred", "label": "Prediction", "emoji": "📈", "href": "?page=pred"},
 )
 from forexalt.preprocessing.data_preprocessing import linear_data
 
 # Imports internes du package
 
-# ---------------------------------------------------------------------
-# App config
-# ---------------------------------------------------------------------
-st.set_page_config(
-    page_title="ForeXalt",
-    page_icon="💹",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
+def main() -> None:
+    apply_global_style()
 
 PRIMARY = "#2A8C55"
 BG = "#FFFFFF"
@@ -506,20 +497,23 @@ def main():
     if st.session_state.get("accepted_disclaimer") is False:
         st.stop()
 
-    route = sidebar_router()
+    page = qp_get("page", "home")
+    render_left_rail(PAGES, active=page)
 
-    df = pd.DataFrame()
-    if route in ("Home", "Rates", "Prediction"):
-        df = load_model_data()
+    if "df_model" not in st.session_state:
+        st.session_state["df_model"] = load_model_data()
 
-    if route == "Home":
+    df = st.session_state["df_model"]
+
+    if page == "home":
         render_home(df)
-    elif route == "Rates":
+    elif page == "rates":
         render_rates(df)
-    elif route == "Prediction":
+    elif page == "pred":
         render_prediction(df)
     else:
-        st.error("Unknown page.")
+        st.title("Page not found")
+        st.info("Select a page from the left bar.")
 
 
 if __name__ == "__main__":
