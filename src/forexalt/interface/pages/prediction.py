@@ -9,6 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 import tensorflow as tf
 
+from forexalt.interface.assets.export_utlis import register_figure, register_text_line
 from forexalt.interface.toast import run_with_toast
 
 logger = logging.getLogger(__name__)
@@ -60,12 +61,6 @@ def load_metrics():
         return None
 
 
-# Dans src/forexalt/preprocessing/data_preprocessing.py
-
-# --- Assurez-vous que ces imports sont bien en haut du fichier ---
-# ... (autres imports)
-
-
 def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     logger.info("Running daily feature engineering and hybrid lagging...")
     data_proc = df.copy()
@@ -83,7 +78,6 @@ def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     unemp = data_proc["US_u"].rename("US_Unemployment")
     fed = data_proc["fed_ir"].rename("Fed_Rate")
 
-    # 3. Assembly and Hybrid Lag
     logger.info("Applying Hybrid Lags (Market=1 day, Macro=22 days).")
     MARKET_LAG = 1
     MACRO_LAG = 22
@@ -149,7 +143,6 @@ def render_prediction(df: pd.DataFrame) -> None:
         st.warning("No data available for analysis. Check CSV file loading.")
         return
 
-    # Check primary column
     if "EURUSD" not in df.columns:
         if "USD_EUR" in df.columns:
             df = df.copy()
@@ -299,5 +292,18 @@ def render_prediction(df: pd.DataFrame) -> None:
         )
 
         st.plotly_chart(fig, use_container_width=True)
+        register_figure(
+            fig_id="pred_lstm_j1",
+            title="Prédiction LSTM EUR/USD (j+1)",
+            fig=fig,
+        )
+        register_text_line(
+            f"Prédiction LSTM j+1 : {p_j1:.5f} (Δ ≈ {r_hat*100:.2f}% vs dernier prix)"
+        )
+        if metrics:
+            register_text_line(
+                f"Performance modèle (test) – MAE: {metrics['mae']:.6f}, "
+                f"RMSE: {metrics['rmse']:.6f}"
+            )
     else:
         st.info("Click **Predict j+1** to run the model on the latest data.")
