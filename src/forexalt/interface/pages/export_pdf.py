@@ -1,5 +1,4 @@
 import io
-from typing import Dict, List, Optional
 
 import pandas as pd
 import streamlit as st
@@ -11,8 +10,9 @@ from forexalt.interface.assets.export_utlis import get_export_data
 
 
 def build_pdf_from_session(
-    figures_store: Dict[str, dict],
-    text_lines: List[str],) -> io.BytesIO:
+    figures_store: dict[str, dict],
+    text_lines: list[str],
+) -> io.BytesIO:
     """
     Build a PDF report from:
     - figures_store: dict {fig_id: {"title": str, "fig": plotly.Figure}}
@@ -29,9 +29,7 @@ def build_pdf_from_session(
     y = height - 100
 
     if not text_lines:
-        text_lines = [
-            "No summary text recorded yet (visit the Rates/Prediction pages first)."
-        ]
+        text_lines = ["No summary text recorded yet (visit the Rates/Prediction pages first)."]
 
     for line in text_lines:
         c.drawString(40, y, line)
@@ -71,7 +69,7 @@ def build_pdf_from_session(
     return pdf_buffer
 
 
-def render_export_pdf(df: Optional[pd.DataFrame] = None) -> None:
+def render_export_pdf(df: pd.DataFrame | None = None) -> None:
     """
     Streamlit page: reads stored figures/text from session state (via get_export_data)
     and exposes a button to generate / download the PDF report.
@@ -89,8 +87,7 @@ def render_export_pdf(df: Optional[pd.DataFrame] = None) -> None:
         return
 
     st.write(
-        f"- Stored charts: **{len(figures_store)}**"
-        f"\n- Summary lines: **{len(text_lines)}**"
+        f"- Stored charts: **{len(figures_store)}**" f"\n- Summary lines: **{len(text_lines)}**"
     )
 
     if st.button("📄 Generate PDF"):

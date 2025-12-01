@@ -1,12 +1,11 @@
 import plotly.graph_objects as go
 import streamlit as st
-from typing import Dict, List, Tuple
 
 FIG_STORE_KEY = "export_figures"
 TEXT_STORE_KEY = "export_text_lines"
 
-_GLOBAL_FIG_STORE: Dict[str, dict] = {}
-_GLOBAL_TEXT_LINES: List[str] = []
+_GLOBAL_FIG_STORE: dict[str, dict] = {}
+_GLOBAL_TEXT_LINES: list[str] = []
 
 
 def register_figure(fig_id: str, title: str, fig: go.Figure) -> None:
@@ -19,7 +18,7 @@ def register_figure(fig_id: str, title: str, fig: go.Figure) -> None:
     """
     _GLOBAL_FIG_STORE[fig_id] = {"title": title, "fig": fig}
 
-    store: Dict[str, dict] = st.session_state.get(FIG_STORE_KEY, {})
+    store: dict[str, dict] = st.session_state.get(FIG_STORE_KEY, {})
     store[fig_id] = {"title": title, "fig": fig}
     st.session_state[FIG_STORE_KEY] = store
 
@@ -36,7 +35,7 @@ def register_text_line(line: str) -> None:
     st.session_state[TEXT_STORE_KEY] = lines
 
 
-def get_export_data() -> Tuple[Dict[str, dict], List[str]]:
+def get_export_data() -> tuple[dict[str, dict], list[str]]:
     """
     Retrieve export data:
     - First try to read from session_state.
