@@ -13,12 +13,20 @@ class TestRouting:
     """
 
     def test_qp_get_normal(self, fake_streamlit):
+        """
+        qp_get() should return the value provided by st.query_params.get()
+        when no exception is raised.
+        """
         fake_streamlit.query_params.get = {"page": "rates"}.get
 
         assert qp_get("page", "home") == "rates"
         assert qp_get("missing_key", "default_val") == "default_val"
 
     def test_qp_get_fallback(self, fake_streamlit):
+        """
+        If st.query_params.get() raises an Exception, qp_get() must fall back to
+        st.experimental_get_query_params() and extract the correct value.
+        """
         flags = {"primary_called": False}
 
         def raise_exception(*args, **kwargs):
@@ -32,6 +40,10 @@ class TestRouting:
         assert flags["primary_called"] is True
 
     def test_qp_update_normal(self, fake_streamlit):
+        """
+        qp_update() should call st.query_params.update() normally
+        when no exception is raised.
+        """
         calls = {"standard": None, "fallback": None}
         fake_streamlit.query_params.update = lambda d: calls.update({"standard": d})
         fake_streamlit.experimental_set_query_params = lambda **kw: calls.update({"fallback": kw})
@@ -42,6 +54,10 @@ class TestRouting:
         assert calls["fallback"] is None
 
     def test_qp_update_fallback(self, fake_streamlit):
+        """
+        If st.query_params.update() raises an Exception, qp_update() must fall back to
+        st.experimental_set_query_params().
+        """
         calls = {"primary_attempted": False, "fallback_data": None}
 
         def raise_exception(*args, **kwargs):
