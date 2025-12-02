@@ -70,7 +70,7 @@ class TestHeatmapExchangeVsIndicators:
 
         assert set(yticklabels) == set(exchange)
         assert set(xticklabels) == set(indicators)
-        
+
         mesh = ax.collections[0]
         assert mesh.get_array().size == len(exchange) * len(indicators)
 
@@ -168,7 +168,7 @@ class TestHeatmapExchangeRates:
         texts = ax.texts
 
         assert len(texts) == 4
-        
+
         values = [float(t.get_text()) for t in texts]
         assert all(-1.0 <= v <= 1.0 for v in values)
         assert sum(1.0 for v in values if abs(v - 1.0) < 0.0001) >= 2
