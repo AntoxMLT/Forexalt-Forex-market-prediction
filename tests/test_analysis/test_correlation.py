@@ -18,8 +18,6 @@ def df_sample():
             "GDP": [1.5, 1.6, 1.7],
         }
     )
-
-
 class TestHeatmapExchangeVsIndicators:
     """
     Unit tests for heatmap_correlation_exchange_vs_indicators.
