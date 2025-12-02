@@ -1,13 +1,13 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from forexalt.data_ingestion import fred_pipeline as mod
 
-
 # Helpers for fake responses
+
 
 class _FakeResp:
     """Simple fake Response-like object for FRED HTTP calls."""
@@ -28,7 +28,9 @@ def _sample_payload(vals: list[tuple[str, str]]) -> dict:
     """Create a minimal FRED-style observation payload."""
     return {"observations": [{"date": d, "value": v} for d, v in vals]}
 
+
 # Tests for environment helpers and schedule detection
+
 
 class TestEnvAndScheduleHelpers:
     def test_running_in_gitlab_schedule_true(self, monkeypatch):
@@ -62,6 +64,7 @@ class TestEnvAndScheduleHelpers:
 
 # Tests for series paths
 
+
 class TestSeriesPaths:
     def test_series_paths_builds_expected_csv_path(self, tmp_path: Path, monkeypatch):
         """series_paths() should build the expected CSV path."""
@@ -71,6 +74,7 @@ class TestSeriesPaths:
 
 
 # Tests for observation normalization
+
 
 class TestNormalizeRows:
     def test_normalize_rows_transforms_dot_and_empty(self):
@@ -92,6 +96,7 @@ class TestNormalizeRows:
 
 
 # Tests for reading last CSV date
+
 
 class TestReadLastCsvDate:
     def test_read_last_csv_date(self, tmp_path: Path):
@@ -117,6 +122,7 @@ class TestReadLastCsvDate:
 
 
 # Tests for incremental CSV writing
+
 
 class TestWriteCsvIncremental:
     def test_write_csv_incremental_create_and_append(self, tmp_path: Path):
@@ -194,6 +200,7 @@ class TestWriteCsvIncremental:
 
 # Tests for fetch_series_payload
 
+
 class TestFetchSeriesPayload:
     def test_fetch_series_payload(self, monkeypatch):
         """fetch_series_payload() should build correct params and return JSON payload."""
@@ -219,6 +226,7 @@ class TestFetchSeriesPayload:
 
 
 # Tests for collect_all
+
 
 class TestCollectAll:
     def test_collect_all_partial_failure(self, tmp_path: Path, monkeypatch, caplog):
@@ -253,6 +261,7 @@ class TestCollectAll:
 
 # Tests for _select_series
 
+
 class TestSelectSeries:
     def test_select_series_empty_wanted_returns_all(self):
         """_select_series() should return all series when 'wanted' is empty."""
@@ -273,6 +282,7 @@ class TestSelectSeries:
 
 
 # Tests for CLI and main()
+
 
 class TestParseArgs:
     def test_parse_args_defaults(self, monkeypatch):
