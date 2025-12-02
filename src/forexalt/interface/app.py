@@ -8,6 +8,7 @@ from forexalt.interface.pages.export_pdf import render_export_pdf
 from forexalt.interface.pages.home import render_home
 from forexalt.interface.pages.prediction import render_prediction
 from forexalt.interface.pages.rates import render_rates
+from forexalt.interface.pages.news_tab import render_news_tab
 from forexalt.interface.routing import qp_get
 from forexalt.interface.style import apply_global_style, render_left_rail
 
@@ -16,6 +17,7 @@ PAGES = (
     {"key": "rates", "label": "Data Vizualisation", "emoji": "📊", "href": "?page=rates"},
     {"key": "pred", "label": "Prediction", "emoji": "📈", "href": "?page=pred"},
     {"key": "export", "label": "Export PDF", "emoji": "📄", "href": "?page=export"},
+    {"key": "export", "label": "News", "emoji": "📰", "href": "?page=news"},
 )
 
 
@@ -57,6 +59,8 @@ def main() -> None:
         render_prediction(df)
     elif page == "export":
         render_export_pdf(df)
+    elif page == "news":
+        render_news_tab()
     else:
         st.title("Page not found")
         st.info("Select a page from the left bar.")
