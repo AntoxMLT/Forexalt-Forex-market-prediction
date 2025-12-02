@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -176,3 +177,141 @@ class TestFredMerged:
         df = pd.read_csv(out_csv, parse_dates=["date"])
         assert (df["date"] >= pd.Timestamp("2015-01-01")).all()
         assert {"date", "AAA", "BBB"} <= set(df.columns)
+
+    def test_read_series_empty_file_returns_empty(self, tmp_path, monkeypatch):
+        """An empty CSV (header only) should return an empty DataFrame."""
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        # Header only, no data rows
+        path = tmp_path / "fred_EMPTY.csv"
+        path.write_text("DATE,VALUE\n", encoding="utf-8")
+
+        df = fm.read_series("fred_EMPTY.csv")
+        assert df.empty
+        assert list(df.columns) == ["date", "EMPTY"]
+
+    def test_read_series_daily_does_not_fill_weekdays(self, tmp_path, monkeypatch):
+        """
+        Daily-like series should not fill missing weekdays, only weekend gaps.
+        """
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        rows = [
+            ("2023-01-02", "10"),  # Monday
+            ("2023-01-03", "11"),  # Tuesday
+            # Wednesday 2023-01-04 is missing on purpose
+            ("2023-01-05", "20"),  # Thursday
+            ("2023-01-06", "30"),  # Friday
+            ("2023-01-09", "40"),  # Next Monday
+        ]
+        _write_csv(tmp_path, "fred_TEST_GAP.csv", rows)
+
+        df = fm.read_series("fred_TEST_GAP.csv")
+        col = "TEST_GAP"
+
+        # Wednesday should be present but remain NaN (not forward-filled)
+        wed = df[df["date"] == pd.Timestamp("2023-01-04")].iloc[0]
+        assert pd.isna(wed[col])
+
+        # Weekend (7–8 Jan) is inside the [min, max] range and should be filled
+        wknd = df[(df["date"] >= "2023-01-07") & (df["date"] <= "2023-01-08")]
+        assert not wknd.empty
+        # Both days should have Friday's value (30)
+        assert (wknd[col] == 30).all()
+
+    def test_read_series_invalid_dates_yield_empty(self, tmp_path, monkeypatch):
+        """
+        If all dates are invalid or cannot be parsed into any known frequency,
+        the function should return an empty DataFrame with proper columns.
+        """
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        # Use invalid strings that are NOT length 10, to avoid the daily_like path
+        rows = [
+            ("notdate", "1.0"),  # length 7, will be treated as monthly-like but invalid
+            ("alsobad", "2.0"),  # same
+        ]
+        _write_csv(tmp_path, "fred_BADDATES.csv", rows)
+
+        df = fm.read_series("fred_BADDATES.csv")
+
+        assert df.empty
+        assert list(df.columns) == ["date", "BADDATES"]
+
+    def test_merge_wide_outer_join_integration(self, tmp_path, monkeypatch):
+        """
+        merge_wide should run read_series on each file and outer-join on 'date'.
+        """
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        _write_csv(tmp_path, "fred_SERA.csv", [("2023-01", "10")])
+        _write_csv(tmp_path, "fred_SERB.csv", [("2023-02-03", "21.0")])
+
+        wide = fm.merge_wide(["fred_SERA.csv", "fred_SERB.csv"])
+
+        assert {"date", "SERA", "SERB"} <= set(wide.columns)
+        assert pd.Timestamp("2023-01-01") in set(wide["date"])
+        assert pd.Timestamp("2023-02-03") in set(wide["date"])
+
+    def test_merge_wide_no_valid_series_raises(self, tmp_path, monkeypatch):
+        """If no series yields data, merge_wide should raise a ValueError."""
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        # No files exist under RAW_DIR
+        with pytest.raises(ValueError):
+            fm.merge_wide(["fred_DOES_NOT_EXIST.csv"])
+
+    def test_save_creates_parent_directory(self, tmp_path, monkeypatch):
+        """save() must create parent directories for OUT_PATH."""
+        monkeypatch.setattr(fm, "RAW_DIR", tmp_path)
+
+        nested_out = tmp_path / "deep" / "nested" / "fred_merged.csv"
+        monkeypatch.setattr(fm, "OUT_PATH", nested_out)
+
+        _write_csv(tmp_path, "fred_X.csv", [("2016-01-01", "1.0")])
+        monkeypatch.setattr(fm, "FILES", ["fred_X.csv"])
+
+        fm.save()
+
+        assert nested_out.exists()
+        df = pd.read_csv(nested_out, parse_dates=["date"])
+        assert {"date", "X"} <= set(df.columns)
+
+
+class TestOverrides:
+    def test_apply_overrides_env_fallback(self, tmp_path, monkeypatch):
+        """When CLI args are empty, environment variables should be used."""
+        # Env setup
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_RAW_DIR, str(tmp_path / "raw_env"))
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_OUT, str(tmp_path / "out_env.csv"))
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_FILES, "a.csv, b.csv , , c.csv")
+
+        # Fake empty CLI args
+        fake_args = SimpleNamespace(raw_dir="", out="", files=[])
+        monkeypatch.setattr(fm, "_parse_args", lambda: fake_args)
+
+        fm._apply_overrides()
+
+        assert fm.RAW_DIR == (tmp_path / "raw_env").resolve()
+        assert fm.OUT_PATH == (tmp_path / "out_env.csv").resolve()
+        assert fm.FILES == ["a.csv", "b.csv", "c.csv"]
+
+    def test_apply_overrides_cli_precedence_over_env(self, tmp_path, monkeypatch):
+        """CLI arguments must override environment variables."""
+        # Env that should be ignored by CLI
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_RAW_DIR, str(tmp_path / "raw_env"))
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_OUT, str(tmp_path / "out_env.csv"))
+        monkeypatch.setenv(fm.ENV_FRED_MERGE_FILES, "env1.csv,env2.csv")
+
+        fake_args = SimpleNamespace(
+            raw_dir=str(tmp_path / "raw_cli"),
+            out=str(tmp_path / "out_cli.csv"),
+            files=["cli1.csv", "cli2.csv"],
+        )
+        monkeypatch.setattr(fm, "_parse_args", lambda: fake_args)
+
+        fm._apply_overrides()
+
+        assert fm.RAW_DIR == (tmp_path / "raw_cli").resolve()
+        assert fm.OUT_PATH == (tmp_path / "out_cli.csv").resolve()
+        assert fm.FILES == ["cli1.csv", "cli2.csv"]
