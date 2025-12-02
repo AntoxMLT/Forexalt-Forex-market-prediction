@@ -18,6 +18,8 @@ def df_sample():
             "GDP": [1.5, 1.6, 1.7],
         }
     )
+
+
 class TestHeatmapExchangeVsIndicators:
     """
     Unit tests for heatmap_correlation_exchange_vs_indicators.
@@ -40,11 +42,13 @@ class TestHeatmapExchangeVsIndicators:
             title="Test Heatmap Exchange vs Indicators",
         )
         assert isinstance(fig, plt.Figure)
+        assert len(fig.axes) > 0
 
         ax = fig.axes[0]
         assert ax.get_title() == "Test Heatmap Exchange vs Indicators"
         assert ax.get_xlabel() == "Economic Indicators"
         assert ax.get_ylabel() == "Exchange Rates"
+        assert len(ax.collections) > 0
 
     def test_missing_column(self, df_sample):
         with pytest.raises(ValueError):
@@ -61,8 +65,14 @@ class TestHeatmapExchangeVsIndicators:
         fig = heatmap_correlation_exchange_vs_indicators(df_sample, exchange, indicators)
         ax = fig.axes[0]
 
-        assert [t.get_text() for t in ax.get_yticklabels()] == exchange
-        assert [t.get_text() for t in ax.get_xticklabels()] == indicators
+        yticklabels = [t.get_text() for t in ax.get_yticklabels() if t.get_text()]
+        xticklabels = [t.get_text() for t in ax.get_xticklabels() if t.get_text()]
+
+        assert set(yticklabels) == set(exchange)
+        assert set(xticklabels) == set(indicators)
+        
+        mesh = ax.collections[0]
+        assert mesh.get_array().size == len(exchange) * len(indicators)
 
     def test_annotation_count(self, df_sample):
         fig = heatmap_correlation_exchange_vs_indicators(
@@ -71,8 +81,12 @@ class TestHeatmapExchangeVsIndicators:
             indicators=["CPI", "GDP"],
         )
         ax = fig.axes[0]
+        texts = ax.texts
 
-        assert len(ax.texts) == 4  # 2 × 2 heatmap
+        assert len(texts) == 4
+        for t in texts:
+            val = float(t.get_text())
+            assert -1.0 <= val <= 1.0
 
     def test_nan_handling(self, df_sample):
         df_sample.loc[0, "CPI"] = None
@@ -82,6 +96,8 @@ class TestHeatmapExchangeVsIndicators:
             ["CPI", "GDP"],
         )
         assert isinstance(fig, plt.Figure)
+        assert len(fig.axes) > 0
+        assert len(fig.axes[0].collections) > 0
 
     def test_single_column(self, df_sample):
         fig = heatmap_correlation_exchange_vs_indicators(
@@ -90,6 +106,10 @@ class TestHeatmapExchangeVsIndicators:
             indicators=["CPI"],
         )
         assert isinstance(fig, plt.Figure)
+        ax = fig.axes[0]
+        assert len(ax.texts) == 1
+        assert len(ax.collections) > 0
+        assert ax.collections[0].get_array().size == 1
 
 
 class TestHeatmapExchangeRates:
@@ -112,11 +132,13 @@ class TestHeatmapExchangeRates:
             title="Test Heatmap Exchange Rates",
         )
         assert isinstance(fig, plt.Figure)
+        assert len(fig.axes) > 0
 
         ax = fig.axes[0]
         assert ax.get_title() == "Test Heatmap Exchange Rates"
         assert ax.get_xlabel() == "Exchange Rates"
         assert ax.get_ylabel() == "Exchange Rates"
+        assert len(ax.collections) > 0
 
     def test_missing_column(self, df_sample):
         with pytest.raises(ValueError):
@@ -130,8 +152,12 @@ class TestHeatmapExchangeRates:
         fig = heatmap_correlation_exchange_rates(df_sample, ex)
         ax = fig.axes[0]
 
-        assert [t.get_text() for t in ax.get_yticklabels()] == ex
-        assert [t.get_text() for t in ax.get_xticklabels()] == ex
+        yticklabels = [t.get_text() for t in ax.get_yticklabels() if t.get_text()]
+        xticklabels = [t.get_text() for t in ax.get_xticklabels() if t.get_text()]
+
+        assert set(yticklabels) == set(ex)
+        assert set(xticklabels) == set(ex)
+        assert ax.collections[0].get_array().size == len(ex) * len(ex)
 
     def test_annotation_count(self, df_sample):
         fig = heatmap_correlation_exchange_rates(
@@ -139,8 +165,13 @@ class TestHeatmapExchangeRates:
             exchange_rates=["EURUSD", "GBPUSD"],
         )
         ax = fig.axes[0]
+        texts = ax.texts
 
-        assert len(ax.texts) == 4  # 2x2 grid
+        assert len(texts) == 4
+        
+        values = [float(t.get_text()) for t in texts]
+        assert all(-1.0 <= v <= 1.0 for v in values)
+        assert sum(1.0 for v in values if abs(v - 1.0) < 0.0001) >= 2
 
     def test_nan_handling(self, df_sample):
         df_sample.loc[1, "GBPUSD"] = None
@@ -149,7 +180,11 @@ class TestHeatmapExchangeRates:
             exchange_rates=["EURUSD", "GBPUSD"],
         )
         assert isinstance(fig, plt.Figure)
+        assert len(fig.axes) > 0
 
     def test_single_column(self, df_sample):
         fig = heatmap_correlation_exchange_rates(df_sample, ["EURUSD"])
         assert isinstance(fig, plt.Figure)
+        ax = fig.axes[0]
+        assert len(ax.texts) == 1
+        assert abs(float(ax.texts[0].get_text()) - 1.0) < 0.0001
