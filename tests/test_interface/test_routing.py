@@ -65,7 +65,9 @@ class TestRouting:
             raise Exception("New API failed")
 
         fake_streamlit.query_params.update = raise_exception
-        fake_streamlit.experimental_set_query_params = lambda **kw: calls.update({"fallback_data": kw})
+        fake_streamlit.experimental_set_query_params = lambda **kw: calls.update(
+            {"fallback_data": kw}
+        )
 
         qp_update(page="pred")
 

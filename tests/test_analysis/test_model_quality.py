@@ -49,7 +49,7 @@ class TestResultModel:
     def test_mse(self, model, test_data):
         x_test, y_test = test_data
         value_perfect = result_model(model, x_test, y_test, metric="MSE")
-        
+
         y_imperfect = y_test + 2.0
         value_imperfect = result_model(model, x_test, y_imperfect, metric="MSE")
 
@@ -79,8 +79,6 @@ class TestResultModel:
         assert value_perfect == 0.0
         assert value_imperfect == 2.0
 
-
-
     def test_invalid_metric(self, model, test_data):
         x_test, y_test = test_data
 
@@ -109,7 +107,7 @@ class TestVisualizeModelResults:
         plt.close("all")
 
         result = visualize_model_results(model_results)
-        
+
         assert result is None
 
         figs = plt.get_fignums()
@@ -121,11 +119,11 @@ class TestVisualizeModelResults:
         # Assuming the visualization uses a bar chart
         bars = ax.patches
         assert len(bars) == 2
-        
+
         heights = [rect.get_height() for rect in bars]
         assert 0.95 in heights
         assert 0.87 in heights
-        
+
         xticklabels = [label.get_text() for label in ax.get_xticklabels()]
         assert "ModelA" in xticklabels
         assert "ModelB" in xticklabels
