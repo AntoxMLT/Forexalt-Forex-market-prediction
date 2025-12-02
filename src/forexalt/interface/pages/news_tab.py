@@ -2,7 +2,7 @@ import streamlit as st
 
 from forexalt.interface.assets.news import get_news
 
-# Optional: predefined topics
+
 PREDEFINED_TOPICS = [
     "Unemployment rate",
     "Unemployment rate France",
@@ -34,7 +34,7 @@ def render_news_tab() -> None:
         "Select a preset topic or type a custom query to retrieve the " "latest articles (NewsAPI)."
     )
 
-    # --- Topic choice / free query input ---
+
     col_topic, col_query, col_lang = st.columns([2, 3, 1])
 
     with col_topic:
@@ -59,12 +59,12 @@ def render_news_tab() -> None:
             help="Language of the articles returned by the API.",
         )
 
-    # Final query logic: free text has priority
+
     query = free_query.strip() or topic
 
     st.markdown("---")
 
-    # --- Button to trigger the search ---
+
     if st.button("Search articles", type="primary"):
         if not query:
             st.warning("Please enter a topic or select a preset one.")
@@ -72,7 +72,7 @@ def render_news_tab() -> None:
 
         with st.spinner(f'Fetching articles for: "{query}"'):
             try:
-                # ⬇️ External function, implemented in forexalt.interface.assets
+
                 articles = get_news(query=query, language=language, page_size=10)
             except Exception as exc:
                 st.error(f"Error while calling the news API: {exc}")
@@ -82,7 +82,7 @@ def render_news_tab() -> None:
             st.info("No articles found for this query (or empty API response).")
             return
 
-        # --- Display articles ---
+
         for art in articles:
             title = art.get("title", "Untitled")
             url = art.get("url")
