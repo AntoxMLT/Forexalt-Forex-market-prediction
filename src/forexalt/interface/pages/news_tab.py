@@ -1,5 +1,6 @@
 import streamlit as st
-from forexalt.interface.assets.news import get_news  
+
+from forexalt.interface.assets.news import get_news
 
 # Optional: predefined topics
 PREDEFINED_TOPICS = [
@@ -30,8 +31,7 @@ def render_news_tab() -> None:
     )
 
     st.caption(
-        "Select a preset topic or type a custom query to retrieve the "
-        "latest articles (NewsAPI)."
+        "Select a preset topic or type a custom query to retrieve the " "latest articles (NewsAPI)."
     )
 
     # --- Topic choice / free query input ---
@@ -70,7 +70,7 @@ def render_news_tab() -> None:
             st.warning("Please enter a topic or select a preset one.")
             return
 
-        with st.spinner(f"Fetching articles for: \"{query}\""):
+        with st.spinner(f'Fetching articles for: "{query}"'):
             try:
                 # ⬇️ External function, implemented in forexalt.interface.assets
                 articles = get_news(query=query, language=language, page_size=10)
@@ -108,7 +108,4 @@ def render_news_tab() -> None:
 
             st.write("---")
     else:
-        st.info(
-            "Select a preset topic or type a search query, then click "
-            "**Search articles**."
-        )
+        st.info("Select a preset topic or type a search query, then click " "**Search articles**.")

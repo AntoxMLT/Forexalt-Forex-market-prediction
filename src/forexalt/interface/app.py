@@ -6,9 +6,9 @@ from forexalt.interface.data_loader import load_model_data
 from forexalt.interface.disclaimer import show_disclaimer_once
 from forexalt.interface.pages.export_pdf import render_export_pdf
 from forexalt.interface.pages.home import render_home
+from forexalt.interface.pages.news_tab import render_news_tab
 from forexalt.interface.pages.prediction import render_prediction
 from forexalt.interface.pages.rates import render_rates
-from forexalt.interface.pages.news_tab import render_news_tab
 from forexalt.interface.routing import qp_get
 from forexalt.interface.style import apply_global_style, render_left_rail
 

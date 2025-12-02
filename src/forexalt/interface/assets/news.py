@@ -1,5 +1,5 @@
 import logging
-from typing import List, Dict, Any
+from typing import Any
 
 import requests
 import streamlit as st
@@ -12,7 +12,7 @@ def get_news(
     language: str = "fr",
     page_size: int = 10,
     sort_by: str = "publishedAt",
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Call NewsAPI to fetch news articles related to a given query.
 
@@ -63,9 +63,7 @@ def get_news(
 
     if response.status_code != 200:
         logger.error("NewsAPI HTTP error %s: %s", response.status_code, response.text[:300])
-        raise RuntimeError(
-            f"NewsAPI HTTP error {response.status_code}: {response.text[:200]}"
-        )
+        raise RuntimeError(f"NewsAPI HTTP error {response.status_code}: {response.text[:200]}")
 
     try:
         data = response.json()
