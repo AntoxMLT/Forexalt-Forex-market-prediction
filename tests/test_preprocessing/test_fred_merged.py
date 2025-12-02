@@ -20,7 +20,6 @@ def _write_csv(tmp_path: Path, name: str, rows: list[tuple[str, str]]) -> Path:
     return path
 
 
-# Test suite
 class TestFredMerged:
     # col_name_from
     def test_col_name_from(self):
