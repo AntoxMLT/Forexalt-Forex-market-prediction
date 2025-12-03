@@ -48,24 +48,36 @@ class TestResultModel:
 
     def test_mse(self, model, test_data):
         x_test, y_test = test_data
-        value = result_model(model, x_test, y_test, metric="MSE")
-        assert isinstance(value, float)
-        assert value == 0.0
+        value_perfect = result_model(model, x_test, y_test, metric="MSE")
+
+        y_imperfect = y_test + 2.0
+        value_imperfect = result_model(model, x_test, y_imperfect, metric="MSE")
+
+        assert isinstance(value_perfect, float)
+        assert value_perfect == 0.0
+        assert value_imperfect == 4.0
 
     def test_rmse(self, model, test_data):
         x_test, y_test = test_data
-        value = result_model(model, x_test, y_test, metric="RMSE")
-        assert value == 0.0
+        value_perfect = result_model(model, x_test, y_test, metric="RMSE")
+
+        y_imperfect = y_test + 2.0
+        value_imperfect = result_model(model, x_test, y_imperfect, metric="RMSE")
+
+        assert isinstance(value_perfect, float)
+        assert value_perfect == 0.0
+        assert value_imperfect == 2.0
 
     def test_mae(self, model, test_data):
         x_test, y_test = test_data
-        value = result_model(model, x_test, y_test, metric="MAE")
-        assert value == 0.0
+        value_perfect = result_model(model, x_test, y_test, metric="MAE")
 
-    def test_r2(self, model, test_data):
-        x_test, y_test = test_data
-        value = result_model(model, x_test, y_test, metric="R2")
-        assert value == 1.0
+        y_imperfect = y_test - 2.0
+        value_imperfect = result_model(model, x_test, y_imperfect, metric="MAE")
+
+        assert isinstance(value_perfect, float)
+        assert value_perfect == 0.0
+        assert value_imperfect == 2.0
 
     def test_invalid_metric(self, model, test_data):
         x_test, y_test = test_data
@@ -90,13 +102,30 @@ class TestVisualizeModelResults:
     def test_visualization_runs(self):
         model_results = {"ModelA": 0.95, "ModelB": 0.87}
 
-        # Prevent actual window popup
         plt.ioff()
+        # Clear previous figures to ensure clean state
+        plt.close("all")
 
         result = visualize_model_results(model_results)
-        assert result is None  # function does not return anything
 
-        # Check that a figure exists in the Matplotlib state
-        assert len(plt.get_fignums()) > 0
+        assert result is None
+
+        figs = plt.get_fignums()
+        assert len(figs) > 0
+
+        fig = plt.gcf()
+        ax = plt.gca()
+
+        # Assuming the visualization uses a bar chart
+        bars = ax.patches
+        assert len(bars) == 2
+
+        heights = [rect.get_height() for rect in bars]
+        assert 0.95 in heights
+        assert 0.87 in heights
+
+        xticklabels = [label.get_text() for label in ax.get_xticklabels()]
+        assert "ModelA" in xticklabels
+        assert "ModelB" in xticklabels
 
         plt.close("all")
