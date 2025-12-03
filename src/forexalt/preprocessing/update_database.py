@@ -73,7 +73,7 @@ def update_database() -> pd.DataFrame:
         data_dir=DATA_RAW,
         processed_dir=DATA_PROCESSED,
         y_var_name=y_var_name,
-        fata_fred=data_fred,
+        data_fred=data_fred,
         data_eu=data_eu,
         regressor=features,
         verbose=True,
