@@ -1,15 +1,15 @@
 import plotly.graph_objects as go
-import streamlit as st
 import pytest
+import streamlit as st
 
 from forexalt.interface.assets.export_utlis import (
-    register_figure,
-    register_text_line,
-    get_export_data,
     _GLOBAL_FIG_STORE,
     _GLOBAL_TEXT_LINES,
     FIG_STORE_KEY,
-    TEXT_STORE_KEY
+    TEXT_STORE_KEY,
+    get_export_data,
+    register_figure,
+    register_text_line,
 )
 
 
@@ -61,7 +61,6 @@ def test_get_export_data_reads_from_session_state():
 
 
 def test_get_export_data_falls_back_to_global_store():
-    
     _GLOBAL_FIG_STORE["figG"] = {"title": "Global", "fig": go.Figure()}
     _GLOBAL_TEXT_LINES.append("GlobalText")
 

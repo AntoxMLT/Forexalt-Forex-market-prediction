@@ -1,6 +1,6 @@
 import pytest
-import streamlit as st
 import requests
+import streamlit as st
 
 from forexalt.interface.assets.news import get_news
 
@@ -19,7 +19,7 @@ class MockResponse:
 
 
 def test_get_news_missing_api_key(monkeypatch):
-    monkeypatch.setattr(st, "secrets", {}) 
+    monkeypatch.setattr(st, "secrets", {})
 
     with pytest.raises(RuntimeError) as exc:
         get_news("euro")
@@ -37,9 +37,7 @@ def test_get_news_success(monkeypatch):
 
     def fake_get(url, params=None, timeout=6):
         return MockResponse(
-            status_code=200,
-            json_data={"status": "ok", "articles": fake_articles},
-            text="OK"
+            status_code=200, json_data={"status": "ok", "articles": fake_articles}, text="OK"
         )
 
     monkeypatch.setattr(requests, "get", fake_get)
@@ -64,7 +62,6 @@ def test_get_news_network_error(monkeypatch):
     assert "Network error" in str(exc.value)
 
 
-
 def test_get_news_http_error(monkeypatch):
     monkeypatch.setattr(st, "secrets", {"NEWSAPI_KEY": "abc"})
 
@@ -79,11 +76,9 @@ def test_get_news_http_error(monkeypatch):
     assert "HTTP error 500" in str(exc.value)
 
 
-
 def test_get_news_invalid_json(monkeypatch):
     monkeypatch.setattr(st, "secrets", {"NEWSAPI_KEY": "abc"})
 
-    
     def fake_get(*args, **kwargs):
         return MockResponse(status_code=200, json_data=None)
 
@@ -104,8 +99,8 @@ def test_get_news_api_error_status(monkeypatch):
             json_data={
                 "status": "error",
                 "code": "invalidQuery",
-                "message": "Query parameter missing"
-            }
+                "message": "Query parameter missing",
+            },
         )
 
     monkeypatch.setattr(requests, "get", fake_get)
