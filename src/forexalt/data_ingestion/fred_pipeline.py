@@ -40,12 +40,12 @@ logger = logging.getLogger("fred_pipeline")
 
 
 def _running_in_gitlab_schedule() -> bool:
-    """True si le pipeline a été déclenché par un Schedule GitLab."""
+    """True if the pipeline was triggered by a GitLab Schedule."""
     return os.getenv("CI_PIPELINE_SOURCE") == "schedule"
 
 
 def _env_or(default: str, *keys: str) -> str:
-    """Retourne la première variable d'env non vide parmi keys, sinon default."""
+    """Returns the first non-empty environment variable among keys, otherwise default."""
     for k in keys:
         v = os.getenv(k)
         if v and v.strip():

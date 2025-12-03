@@ -254,3 +254,105 @@ class TestParseArgs:
             assert args is not None
         finally:
             sys.argv = old
+
+
+# ---- Period windows ----
+
+
+class TestPeriodWindows:
+    def test_half_year_windows(self):
+        wins = mod._half_year_windows(2024)
+        assert wins == [("2024-01", "2024-06"), ("2024-07", "2024-12")]
+
+    def test_quarter_windows(self):
+        wins = mod._quarter_windows(2024)
+        assert wins == [
+            ("2024-01", "2024-03"),
+            ("2024-04", "2024-06"),
+            ("2024-07", "2024-09"),
+            ("2024-10", "2024-12"),
+        ]
+
+    def test_month_windows(self):
+        wins = mod._month_windows(2024)
+        assert len(wins) == 12
+        assert wins[0] == ("2024-01", "2024-01")
+        assert wins[-1] == ("2024-12", "2024-12")
+
+
+# ---- Build URL ----
+
+
+class TestBuildUrl:
+    def test_build_url_with_period(self):
+        url = mod._build_url("demo", "2020-01", "2020-12")
+        assert "demo" in url
+        assert "startPeriod=2020-01" in url
+        assert "endPeriod=2020-12" in url
+
+    def test_build_url_no_period(self):
+        url = mod._build_url("demo", None, None)
+        # Doit utiliser EUROSTAT_URL_NO_PERIOD
+        assert "startPeriod" not in url
+        assert "endPeriod" not in url
+        assert "demo" in url
+
+
+# ---- Retry logic ----
+
+
+class TestRetryingGetAdditional:
+    ...
+
+    def test_retry_all_fail_raises(self, monkeypatch):
+        def fake_http_get(url, timeout=None):
+            raise mod.requests.RequestException("always fail")
+
+        monkeypatch.setattr(mod, "_http_get", fake_http_get)
+        monkeypatch.setattr(mod, "time", types.SimpleNamespace(sleep=lambda *_: None))
+
+        with pytest.raises(mod.requests.RequestException):
+            mod._retrying_get("http://example.com")
+
+
+# ---- Collect texts ----
+
+
+class TestHeavyRecursiveCollect:
+    def test_collect_texts_for_year_full_year_gzip(self, monkeypatch):
+        def fake_download(code, start, end):
+            return _gz_bytes(b"TSV_DATA")
+
+        monkeypatch.setattr(mod, "_download_sdmx", fake_download)
+        texts = mod._collect_texts_for_year("demo", 2024)
+
+        assert texts == ["TSV_DATA"]
+
+
+# ---- Fetch recursive ----
+
+
+class TestFetchRecursiveWide:
+    def test_fetch_recursive_wide_writes_merged_tsv(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(mod, "START_YEAR", 2024)
+        monkeypatch.setattr(mod, "TODAY", mod.TODAY.replace(year=2024))
+
+        def fake_collect(code, year):
+            assert code == "demo"
+            return ["geo\\time\t2024-01\nFR\t1\n", "geo\\time\t2024-02\nFR\t2\n"]
+
+        def fake_download(code, start, end):
+            return b""  # not gzip
+
+        monkeypatch.setattr(mod, "_collect_texts_for_year", fake_collect)
+        monkeypatch.setattr(mod, "_download_sdmx", fake_download)
+        monkeypatch.setattr(mod, "_is_gzip", lambda data: data.startswith(b"\x1f\x8b"))
+
+        out_path = tmp_path / "demo.tsv"
+        mod._fetch_recursive_wide("demo", out_path)
+
+        assert out_path.exists()
+        content = out_path.read_text()
+        assert "2024-01" in content
+        assert "2024-02" in content
+        assert "FR\t1\t2" in content
