@@ -4,7 +4,7 @@ models:
     qc2plus_tests:
 
       level1:
-      
+
         - not_null:
             column_name: date
             severity: critical
