@@ -5,7 +5,6 @@ import pytest
 
 from forexalt.models import Lstm_model as lm
 
-
 # Dummy model for fast unit tests of train_evaluate_lstm
 
 
