@@ -39,7 +39,7 @@ def build_pdf_from_session(
             c.setFont("Helvetica", 11)
             y = height - 60
 
-    for fig_id, item in figures_store.items():
+    for _fig_id, item in figures_store.items():
         title = item["title"]
         fig = item["fig"]
 
