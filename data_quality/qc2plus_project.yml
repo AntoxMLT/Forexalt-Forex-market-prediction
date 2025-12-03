@@ -1,0 +1,5 @@
+project_name: data_quality
+
+models_dir: models
+
+profiles_path: profiles.yml
