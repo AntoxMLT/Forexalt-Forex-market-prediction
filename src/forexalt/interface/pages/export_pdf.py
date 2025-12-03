@@ -74,7 +74,7 @@ def render_export_pdf(df: pd.DataFrame | None = None) -> None:
     Streamlit page: reads stored figures/text from session state (via get_export_data)
     and exposes a button to generate / download the PDF report.
     """
-    st.markdown("## 📄 Export PDF report")
+    st.markdown("## Export PDF report")
 
     figures_store, text_lines = get_export_data()
 
