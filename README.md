@@ -47,6 +47,7 @@ docker compose down
 1. Install **Python 3.13+**: From [Python.org](https://www.python.org/).
 
 2. Install **UV**: From [https://docs.astral.sh/uv](https://docs.astral.sh/uv).
+2. Install **UV**: From [https://docs.astral.sh/uv](https://docs.astral.sh/uv).
 
 
 3. Clone the Git repository to your local machine and move there:
@@ -82,6 +83,7 @@ uv run streamlit run src/forexalt/main.py
         - `forexalt_customer_presentation_sprint_1.pptx` : Presentation slides for the first sprint review
         - `forexalt_customer_presentation_sprint_2.pptx` : Presentation slides for the second sprint review
         - `forexalt_customer_presentation_sprint_3.pptx` : Presentation slides for the third sprint review
+        - `forexalt_customer_presentation_sprint_4.pptx` : Presentation slides for the fourth sprint review
         - `logigramme_forexalt.png` : Diagram illustrating the interface logic
         - `report_forexalt.pdf` : Documentation detailing our product
         - `roadmap_forexalt.pdf` : The planning of this project
