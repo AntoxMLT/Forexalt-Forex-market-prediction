@@ -12,8 +12,9 @@ import tensorflow as tf
 from forexalt.interface.toast import run_with_toast
 
 logger = logging.getLogger(__name__)
-project_root = Path(__file__).resolve().parents[3]
-DATA_PATH = Path("C:/Users/RiL/Desktop/Prog/forexalt/data/processed/df_live_data.csv")
+project_root = Path(__file__).resolve().parents[4]
+DATA_FILE_NAME = "df_live_data.csv"
+DATA_PATH = project_root / "data" / "processed" / DATA_FILE_NAME
 
 
 logger.setLevel(logging.INFO)
@@ -243,7 +244,6 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
             return predict_fn(df_use)
 
         try:
-            # ... (exécution de la prédiction)
             p_j1, r_hat = run_with_toast(
                 _predict,
                 message="Executing prediction…",
@@ -255,30 +255,18 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
             f"Predicted EUR/USD at j+1: **{p_j1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last price)"
         )
 
-        # --- NOUVEAU BLOC DE PRÉPARATION DE L'HISTORIQUE ---
-
-        # 1. Découpage du DataFrame historique (si vous voulez limiter la vue)
         lookback = min(200, len(df_hist))
-        # Utiliser l'argument df_hist, puis prendre les N dernières lignes
         df_chart = df_hist.iloc[-lookback:].copy()
-
-        # 2. Renommage/Type (en supposant que les colonnes Open, High, Low, EURUSD existent)
-        # La colonne 'Close' est créée pour le graphique Candlestick
         df_chart["Close"] = df_chart["EURUSD"].astype(float)
 
         required_ohl = ["Open", "High", "Low"]
         if not all(col in df_chart.columns for col in required_ohl):
-            # Ce cas ne devrait pas arriver si le chargement principal est correct
             st.error(
                 f"Required OHLC columns not found: {required_ohl}. Cannot display Candlestick."
             )
             return
-
-        # 3. Définition des axes (Utilisation de l'Index)
         hist_x = df_chart.index
         last_date = df_chart.index[-1]
-
-        # 4. Calcul de la fréquence basé sur l'index
         freq = (
             df_chart.index.to_series().diff().dropna().mode().iloc[0]
             if len(df_chart.index) >= 2
@@ -286,8 +274,6 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         )
         j1 = last_date + freq
         fig = go.Figure()
-
-        # --- AJOUT DU CANDLESTICK ---
         fig.add_trace(
             go.Candlestick(
                 x=hist_x,
@@ -355,8 +341,6 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         )
 
         st.plotly_chart(fig, use_container_width=True)
-        # ... (le reste de l'enregistrement des figures/texte est inchangé)
-        # ...
 
     else:
         st.info("Click **Predict j+1** to run the model on the latest data.")
