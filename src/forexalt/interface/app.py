@@ -7,7 +7,7 @@ from forexalt.interface.disclaimer import show_disclaimer_once
 from forexalt.interface.pages.export_pdf import render_export_pdf
 from forexalt.interface.pages.home import render_home
 from forexalt.interface.pages.news_tab import render_news_tab
-from forexalt.interface.pages.prediction import render_prediction
+from forexalt.interface.pages.prediction import load_historical_data, render_prediction
 from forexalt.interface.pages.rates import render_rates
 from forexalt.interface.routing import qp_get
 from forexalt.interface.style import apply_global_style, render_left_rail
@@ -29,7 +29,6 @@ def main() -> None:
     """
     Orchestrates the Streamlit application flow.
     """
-
     saved_figs = st.session_state.get(FIG_STORE_KEY)
     saved_text = st.session_state.get(TEXT_STORE_KEY)
 
@@ -56,7 +55,8 @@ def main() -> None:
     elif page == "rates":
         render_rates(df)
     elif page == "pred":
-        render_prediction(df)
+        df_h = load_historical_data()
+        render_prediction(df, df_h)
     elif page == "export":
         render_export_pdf(df)
     elif page == "news":
