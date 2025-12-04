@@ -7,6 +7,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 from forexalt.interface.assets.export_utlis import get_export_data
+from forexalt.interface.toast import run_with_toast
 
 
 def build_pdf_from_session(
@@ -39,7 +40,7 @@ def build_pdf_from_session(
             c.setFont("Helvetica", 11)
             y = height - 60
 
-    for item in figures_store.items():
+    for _fig_id, item in figures_store.items():
         title = item["title"]
         fig = item["fig"]
 
@@ -91,9 +92,16 @@ def render_export_pdf(df: pd.DataFrame | None = None) -> None:
     )
 
     if st.button("📄 Generate PDF"):
-        pdf_buffer = build_pdf_from_session(figures_store, text_lines)
+
+        def _run():
+            return build_pdf_from_session(figures_store, text_lines)
+
+        pdf_buffer = run_with_toast(_run, message="Génération du rapport PDF en cours…")
+
+        st.success("PDF ready !")
+
         st.download_button(
-            label="⬇Download PDF report",
+            label="⬇ Télécharger le rapport PDF",
             data=pdf_buffer,
             file_name="forexalt_report.pdf",
             mime="application/pdf",
