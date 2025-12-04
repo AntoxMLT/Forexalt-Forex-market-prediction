@@ -2,14 +2,13 @@ import json
 import logging
 import pickle
 from pathlib import Path
+
 import numpy as np
-from forexalt.config.paths import DATA_PROCESSED
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import tensorflow as tf
 
-from forexalt.interface.assets.export_utlis import register_figure, register_text_line
 from forexalt.interface.toast import run_with_toast
 
 logger = logging.getLogger(__name__)
@@ -51,18 +50,19 @@ def load_historical_data() -> pd.DataFrame:
             index_col="date",
             parse_dates=True,
         )
-        if 'Adj Close' in df.columns and 'EURUSD' not in df.columns:
-             df.rename(columns={'Adj Close': 'EURUSD'}, inplace=True)
-             
-        cols_to_convert = ['Open', 'High', 'Low', 'EURUSD'] + [
-            col for col in ['US_CPI', 'EU_CPI', 'US_TY10', 'EU_TY10', 'US_u', 'fed_ir'] 
+        if "Adj Close" in df.columns and "EURUSD" not in df.columns:
+            df.rename(columns={"Adj Close": "EURUSD"}, inplace=True)
+
+        cols_to_convert = ["Open", "High", "Low", "EURUSD"] + [
+            col
+            for col in ["US_CPI", "EU_CPI", "US_TY10", "EU_TY10", "US_u", "fed_ir"]
             if col in df.columns
         ]
-        
+
         for col in cols_to_convert:
-             if col in df.columns:
-                 df[col] = pd.to_numeric(df[col], errors='coerce')
-        return df.dropna(subset=['EURUSD'])
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+        return df.dropna(subset=["EURUSD"])
 
     except Exception as e:
         st.error(f"Error loading or processing the data file: {e}")
@@ -254,26 +254,28 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         st.success(
             f"Predicted EUR/USD at j+1: **{p_j1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last price)"
         )
-        
+
         # --- NOUVEAU BLOC DE PRÉPARATION DE L'HISTORIQUE ---
-        
+
         # 1. Découpage du DataFrame historique (si vous voulez limiter la vue)
         lookback = min(200, len(df_hist))
         # Utiliser l'argument df_hist, puis prendre les N dernières lignes
-        df_chart = df_hist.iloc[-lookback:].copy() 
-        
+        df_chart = df_hist.iloc[-lookback:].copy()
+
         # 2. Renommage/Type (en supposant que les colonnes Open, High, Low, EURUSD existent)
         # La colonne 'Close' est créée pour le graphique Candlestick
-        df_chart['Close'] = df_chart['EURUSD'].astype(float)
-        
+        df_chart["Close"] = df_chart["EURUSD"].astype(float)
+
         required_ohl = ["Open", "High", "Low"]
         if not all(col in df_chart.columns for col in required_ohl):
-             # Ce cas ne devrait pas arriver si le chargement principal est correct
-             st.error(f"Required OHLC columns not found: {required_ohl}. Cannot display Candlestick.")
-             return 
+            # Ce cas ne devrait pas arriver si le chargement principal est correct
+            st.error(
+                f"Required OHLC columns not found: {required_ohl}. Cannot display Candlestick."
+            )
+            return
 
         # 3. Définition des axes (Utilisation de l'Index)
-        hist_x = df_chart.index 
+        hist_x = df_chart.index
         last_date = df_chart.index[-1]
 
         # 4. Calcul de la fréquence basé sur l'index
@@ -289,13 +291,13 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         fig.add_trace(
             go.Candlestick(
                 x=hist_x,
-                open=df_chart['Open'].astype(float),
-                high=df_chart['High'].astype(float),
-                low=df_chart['Low'].astype(float),
-                close=df_chart['Close'],
+                open=df_chart["Open"].astype(float),
+                high=df_chart["High"].astype(float),
+                low=df_chart["Low"].astype(float),
+                close=df_chart["Close"],
                 name="EUR/USD Candlesticks",
-                increasing_line_color='#00b894',
-                decreasing_line_color='#d63031',
+                increasing_line_color="#00b894",
+                decreasing_line_color="#d63031",
             )
         )
 
@@ -334,7 +336,7 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
             borderwidth=1,
             borderpad=4,
         )
-        
+
         fig.update_layout(
             title="EUR/USD Observations (Candlesticks) and Prediction (j+1)",
             xaxis_title="Date",
