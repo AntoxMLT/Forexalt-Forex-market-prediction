@@ -32,10 +32,15 @@ class TestCalculateDrawdown:
         series = df_sample["EURUSD"]
         drawdown, max_dd = calculate_drawdown(series)
 
+        expected_dd_at_drop = ((1.12 / 1.15) - 1) * 100
+
         assert isinstance(drawdown, pd.Series)
+        assert len(drawdown) == len(series)
+        assert drawdown.index.equals(series.index)
         assert isinstance(max_dd, float)
-        assert max_dd <= 0
+        assert max_dd == pytest.approx(expected_dd_at_drop)
         assert drawdown.iloc[0] == 0
+        assert drawdown.iloc[2] == pytest.approx(expected_dd_at_drop)
 
     def test_calculate_drawdown_constant_series(self):
         series = pd.Series([1, 1, 1, 1])
@@ -43,6 +48,7 @@ class TestCalculateDrawdown:
 
         assert all(drawdown == 0)
         assert max_dd == 0
+        assert len(drawdown) == 4
 
 
 class TestAnalyzeVariable:
@@ -57,7 +63,6 @@ class TestAnalyzeVariable:
     """
 
     def test_analyze_variable_basic(self, df_sample):
-        # CHANGE: utilise la fixture au lieu du CSV
         stats = analyze_variable(df_sample, col="EURUSD", window=3)
 
         assert isinstance(stats, dict)
@@ -78,17 +83,23 @@ class TestAnalyzeVariable:
         for key in expected_keys:
             assert key in stats
 
+        expected_ma = round((1.12 + 1.20 + 1.18) / 3, 2)
+        expected_change_pct = round(((1.18 - 1.10) / 1.10) * 100, 2)
+
         assert stats["Analyzed Variable"] == "EURUSD"
-        assert isinstance(stats["Highest Value"], float)
-        assert isinstance(stats["Current Moving Average"], float)
+        assert stats["Highest Value"] == 1.20
+        assert stats["Lowest Value"] == 1.10
+        assert stats["Current Moving Average"] == expected_ma
+        assert stats["Total Change (%)"] == expected_change_pct
         assert isinstance(stats["Maximum Drawdown (%)"], float)
+        assert stats["Window (days)"] == 3
 
-
-@patch("pandas.Timestamp.today")
-def test_analyze_variable_visible_days(mock_today, df_sample):
-    mock_today.return_value = pd.Timestamp("2024-01-06")
-    stats = analyze_variable(df_sample, col="EURUSD", window=3, visible_days=2)
-    assert stats["Visible Period (days)"] == 2
+    @patch("pandas.Timestamp.today")
+    def test_analyze_variable_visible_days(self, mock_today, df_sample):
+        mock_today.return_value = pd.Timestamp("2024-01-06")
+        stats = analyze_variable(df_sample, col="EURUSD", window=3, visible_days=2)
+        assert stats["Visible Period (days)"] == 2
+        assert stats["Analyzed Variable"] == "EURUSD"
 
     def test_analyze_variable_missing_column(self, df_sample):
         with pytest.raises(ValueError):
