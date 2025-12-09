@@ -1,0 +1,114 @@
+models:
+  - name: forex_data
+    description: "Quality tests for the macro-financial dataset used for the EURUSD prediction model."
+    qc2plus_tests:
+
+      level1:
+
+        - not_null:
+            column_name: date
+            severity: critical
+            explanation: "Each record must have a valid date."
+
+        - unique:
+            column_name: date
+            severity: high
+            explanation: "There must be at most one observation per calendar day (no duplicate dates)."
+
+        - not_null:
+            column_name: EURUSD
+            severity: critical
+            explanation: "The EURUSD exchange rate must not be missing."
+
+        - not_null:
+            column_name: fed_ir
+            severity: high
+            explanation: "The Federal Funds Rate (fed_ir) must not be missing."
+
+        - not_null:
+            column_name: US_CPI
+            severity: high
+            explanation: "The US Consumer Price Index (US_CPI) must not be missing."
+
+        - not_null:
+            column_name: EU_CPI
+            severity: high
+            explanation: "The EU Consumer Price Index (EU_CPI) must not be missing."
+
+        - not_null:
+            column_name: US_TY10
+            severity: high
+            explanation: "The US 10-year Treasury rate (US_TY10) must not be missing."
+
+        - not_null:
+            column_name: EU_TY10
+            severity: high
+            explanation: "The EU 10-year government bond rate (EU_TY10) must not be missing."
+
+        - not_null:
+            column_name: US_u
+            severity: high
+            explanation: "The US unemployment rate (US_u) must not be missing."
+
+        - range_check:
+            column_name: EURUSD
+            min_value: 0.5
+            max_value: 2.0
+            inclusive: true
+            allow_null: false
+            severity: critical
+            explanation: "EURUSD should remain within the historically plausible range of 0.5 to 2.0."
+
+        - range_check:
+            column_name: fed_ir
+            min_value: -1.0
+            max_value: 20.0
+            inclusive: true
+            allow_null: false
+            severity: high
+            explanation: "The Federal Funds Rate should be within a historically plausible range (-1% to 20%)."
+
+        - range_check:
+            column_name: US_u
+            min_value: 0.0
+            max_value: 30.0
+            inclusive: true
+            allow_null: false
+            severity: critical
+            explanation: "The US unemployment rate must be between 0% and 30%."
+
+        - range_check:
+            column_name: US_TY10
+            min_value: 0.0
+            max_value: 15.0
+            inclusive: true
+            allow_null: false
+            severity: high
+            explanation: "The US 10-year Treasury yield should remain between 0% and 15%."
+
+        - range_check:
+            column_name: EU_TY10
+            min_value: 0.0
+            max_value: 15.0
+            inclusive: true
+            allow_null: false
+            severity: high
+            explanation: "The EU 10-year government bond yield should remain between 0% and 15%."
+
+        - range_check:
+            column_name: US_CPI
+            min_value: 150.0
+            max_value: 500.0
+            inclusive: true
+            allow_null: false
+            severity: medium
+            explanation: "The US CPI index should stay within a plausible long-term range (150–500)."
+
+        - range_check:
+            column_name: EU_CPI
+            min_value: 0.0
+            max_value: 20.0
+            inclusive: true
+            allow_null: false
+            severity: medium
+            explanation: "The EU CPI inflation index should remain within a realistic range (0–20)."
