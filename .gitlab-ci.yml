@@ -1,18 +1,17 @@
 stages:
-  - lint
   - test
   - collect
   - merge
-
+  
 .default_python:
   tags: [shell]
   before_script:
     - uv --version
     - uv sync --frozen
-    - New-Item -ItemType Directory -Force -Path data, data/raw, data/processed | Out-Null
+    - mkdir -p data data/raw data/processed
 
 lint:
-  stage: lint
+  stage: test
   extends: .default_python
   script:
     - uv run pre-commit run --all-files --show-diff-on-failure
