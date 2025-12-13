@@ -2,7 +2,7 @@ stages:
   - test
   - collect
   - merge
-  
+
 .default_python:
   tags: [shell]
   before_script:
@@ -23,7 +23,7 @@ test:
   script:
     - uv run pytest --maxfail=3 --disable-warnings
   allow_failure: false
-  
+
 collect_eurostat:
   stage: collect
   extends: .default_python
@@ -115,8 +115,3 @@ merge_data_preprocessing:
   artifacts:
     paths:
       - data/processed/data_for_model.csv
-
-
-
-
-  
