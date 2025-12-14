@@ -12,7 +12,9 @@ import tensorflow as tf
 from forexalt.interface.toast import run_with_toast
 
 logger = logging.getLogger(__name__)
-project_root = Path(__file__).resolve().parents[3]
+project_root = Path(__file__).resolve().parents[4]
+DATA_FILE_NAME = "df_live_data.csv"
+DATA_PATH = project_root / "data" / "processed" / DATA_FILE_NAME
 
 
 logger.setLevel(logging.INFO)
@@ -30,6 +32,42 @@ SCALER_PATH = Path(__file__).resolve().parents[2] / "models" / "lstm_scaler.pkl"
 METRICS_PATH = Path(__file__).resolve().parents[2] / "models" / "lstm_model_metrics.json"
 SEQ_LEN = 60
 TARGET_IDX = 0
+
+
+@st.cache_data(show_spinner="Loading historical data...")
+def load_historical_data() -> pd.DataFrame:
+    """
+    Loads the DataFrame from the specified path and ensures dates are correctly indexed.
+    The function also standardizes column names for OHLC data (Open, High, Low, Close/EURUSD)
+    and converts necessary columns to numeric types.
+    """
+    if not DATA_PATH.exists():
+        st.error(f"Data file not found at: {DATA_PATH}")
+        return pd.DataFrame()
+
+    try:
+        df = pd.read_csv(
+            DATA_PATH,
+            index_col="date",
+            parse_dates=True,
+        )
+        if "Adj Close" in df.columns and "EURUSD" not in df.columns:
+            df.rename(columns={"Adj Close": "EURUSD"}, inplace=True)
+
+        cols_to_convert = ["Open", "High", "Low", "EURUSD"] + [
+            col
+            for col in ["US_CPI", "EU_CPI", "US_TY10", "EU_TY10", "US_u", "fed_ir"]
+            if col in df.columns
+        ]
+
+        for col in cols_to_convert:
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+        return df.dropna(subset=["EURUSD"])
+
+    except Exception as e:
+        st.error(f"Error loading or processing the data file: {e}")
+        return pd.DataFrame()
 
 
 @st.cache_resource(show_spinner=False)
@@ -60,12 +98,6 @@ def load_metrics():
         return None
 
 
-# Dans src/forexalt/preprocessing/data_preprocessing.py
-
-# --- Assurez-vous que ces imports sont bien en haut du fichier ---
-# ... (autres imports)
-
-
 def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     logger.info("Running daily feature engineering and hybrid lagging...")
     data_proc = df.copy()
@@ -83,7 +115,6 @@ def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
     unemp = data_proc["US_u"].rename("US_Unemployment")
     fed = data_proc["fed_ir"].rename("Fed_Rate")
 
-    # 3. Assembly and Hybrid Lag
     logger.info("Applying Hybrid Lags (Market=1 day, Macro=22 days).")
     MARKET_LAG = 1
     MACRO_LAG = 22
@@ -133,7 +164,7 @@ def get_predict_fn():
     return _predict_next
 
 
-def render_prediction(df: pd.DataFrame) -> None:
+def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
     """
     Render the 'Prediction' page.
     Displays controls, executes the LSTM prediction, and plots a simple line graph
@@ -149,7 +180,6 @@ def render_prediction(df: pd.DataFrame) -> None:
         st.warning("No data available for analysis. Check CSV file loading.")
         return
 
-    # Check primary column
     if "EURUSD" not in df.columns:
         if "USD_EUR" in df.columns:
             df = df.copy()
@@ -224,29 +254,39 @@ def render_prediction(df: pd.DataFrame) -> None:
         st.success(
             f"Predicted EUR/USD at j+1: **{p_j1:.5f}**  " f"(Δ ≈ {r_hat*100:.2f}% vs last price)"
         )
-        lookback = min(200, len(df))
-        df_hist = df.iloc[-lookback:].copy()
-        df_hist["date"] = pd.to_datetime(df_hist["date"])
-        hist_x = df_hist["date"]
-        hist_y = df_hist["EURUSD"].astype(float)
-        last_date = df_hist["date"].iloc[-1]
 
+        lookback = min(200, len(df_hist))
+        df_chart = df_hist.iloc[-lookback:].copy()
+        df_chart["Close"] = df_chart["EURUSD"].astype(float)
+
+        required_ohl = ["Open", "High", "Low"]
+        if not all(col in df_chart.columns for col in required_ohl):
+            st.error(
+                f"Required OHLC columns not found: {required_ohl}. Cannot display Candlestick."
+            )
+            return
+        hist_x = df_chart.index
+        last_date = df_chart.index[-1]
         freq = (
-            df_hist["date"].diff().dropna().mode().iloc[0]
-            if len(df_hist["date"]) >= 2
+            df_chart.index.to_series().diff().dropna().mode().iloc[0]
+            if len(df_chart.index) >= 2
             else pd.Timedelta(days=1)
         )
         j1 = last_date + freq
         fig = go.Figure()
         fig.add_trace(
-            go.Scatter(
+            go.Candlestick(
                 x=hist_x,
-                y=hist_y,
-                mode="lines",
-                line=dict(color="#0077b6", width=2),
-                name="EUR/USD History",
+                open=df_chart["Open"].astype(float),
+                high=df_chart["High"].astype(float),
+                low=df_chart["Low"].astype(float),
+                close=df_chart["Close"],
+                name="EUR/USD Candlesticks",
+                increasing_line_color="#00b894",
+                decreasing_line_color="#d63031",
             )
         )
+
         fig.add_trace(
             go.Scatter(
                 x=[j1],
@@ -282,11 +322,13 @@ def render_prediction(df: pd.DataFrame) -> None:
             borderwidth=1,
             borderpad=4,
         )
+
         fig.update_layout(
-            title="EUR/USD Observations and Prediction (j+1)",
+            title="EUR/USD Observations (Candlesticks) and Prediction (j+1)",
             xaxis_title="Date",
             yaxis_title="Price",
-            xaxis_rangeslider_visible=True,
+            xaxis_rangeslider_visible=False,
+            xaxis=dict(rangeslider=dict(visible=False)),
             legend=dict(
                 orientation="h",
                 yanchor="bottom",
@@ -299,5 +341,6 @@ def render_prediction(df: pd.DataFrame) -> None:
         )
 
         st.plotly_chart(fig, use_container_width=True)
+
     else:
         st.info("Click **Predict j+1** to run the model on the latest data.")

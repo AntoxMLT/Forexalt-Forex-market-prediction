@@ -8,6 +8,7 @@ from forexalt.analysis.trend_plot import (
     plot_macro_group,
     plot_stationary_spread,
 )
+from forexalt.interface.assets.export_utlis import register_figure
 
 
 def render_rates(df: pd.DataFrame) -> None:
@@ -70,6 +71,12 @@ def render_rates(df: pd.DataFrame) -> None:
 
     st.plotly_chart(fig, use_container_width=True)
 
+    register_figure(
+        fig_id="rates_eurusd",
+        title="EUR/USD avec moyenne mobile 30 jours",
+        fig=fig,
+    )
+
     col1, col2 = st.columns(2)
     H = 380
 
@@ -91,6 +98,11 @@ def render_rates(df: pd.DataFrame) -> None:
                 ),
             )
             st.plotly_chart(fig_u, use_container_width=True)
+            register_figure(
+                fig_id="rates_us_unemployment",
+                title="Taux de chômage US",
+                fig=fig_u,
+            )
 
     with col2:
         df_sp = df.loc[mask, ["date", "US_TY10", "EU_TY10"]].dropna()
@@ -115,3 +127,8 @@ def render_rates(df: pd.DataFrame) -> None:
                 ),
             )
             st.plotly_chart(fig_sp, use_container_width=True)
+            register_figure(
+                fig_id="rates_yield_spread",
+                title="Spread 10Y US–EU avec MA 200",
+                fig=fig_sp,
+            )

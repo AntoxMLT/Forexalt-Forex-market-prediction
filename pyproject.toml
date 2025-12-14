@@ -24,6 +24,8 @@ dependencies = [
   "fastparquet>=2024.5",
   "tensorflow>=2.20.0",
   "yfinance>=0.2.66",
+  "reportlab>=4.2.0",
+  "kaleido>=0.2.1",
 ]
 
 [project.optional-dependencies]
