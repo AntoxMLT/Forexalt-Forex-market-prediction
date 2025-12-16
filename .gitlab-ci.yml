@@ -32,7 +32,7 @@ collect_eurostat:
       when: always
     - when: never
   script:
-    - uv run python src/data_ingestion/eurostat_pipeline.py
+    - uv run python src/forexalt/data_ingestion/eurostat_pipeline.py
   artifacts:
     paths:
       - data/raw/*.tsv
@@ -45,7 +45,7 @@ collect_fred:
       when: always
     - when: never
   script:
-    - uv run python src/data_ingestion/fred_pipeline.py
+    - uv run python src/forexalt/data_ingestion/fred_pipeline.py
   artifacts:
     paths:
       - data/raw/*.csv
@@ -61,7 +61,7 @@ merge_eurostat:
     - job: collect_eurostat
       artifacts: true
   script:
-    - uv run python src/preprocessing/eurostat_merged.py
+    - uv run python src/forexalt/preprocessing/eurostat_merged.py
   artifacts:
     paths:
       - data/processed/euro_merged.csv
@@ -77,7 +77,7 @@ merge_fred:
     - job: collect_fred
       artifacts: true
   script:
-    - uv run python src/preprocessing/fred_merged.py
+    - uv run python src/forexalt/preprocessing/fred_merged.py
   artifacts:
     paths:
       - data/processed/fred_merged.csv
@@ -95,7 +95,7 @@ merge_final:
     - job: merge_fred
       artifacts: true
   script:
-    - uv run python src/preprocessing/euro_fred_merged.py
+    - uv run python src/forexalt/preprocessing/euro_fred_merged.py
   artifacts:
     paths:
       - data/processed/euro_fred_final.csv
@@ -111,7 +111,7 @@ merge_data_preprocessing:
     - job: merge_final
       artifacts: true
   script:
-    - uv run python src/preprocessing/data_preprocessing.py
+    - uv run python src/forexalt/preprocessing/data_preprocessing.py
   artifacts:
     paths:
       - data/processed/data_for_model.csv
