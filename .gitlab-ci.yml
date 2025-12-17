@@ -1,31 +1,117 @@
 stages:
-  - lint
   - test
+  - collect
+  - merge
 
-.ci-template:
-  image: python:3.13-slim
-  cache:
-    key: "uv-cache"
-    paths:
-      - .uv-cache
-  variables:
-    UV_CACHE_DIR: .uv-cache
+.default_python:
+  tags: [shell]
   before_script:
-    - apt-get update && apt-get install -y git
-    - python -m pip install --upgrade pip
-    - python -m pip install uv
-    - uv sync --frozen --group dev
+    - uv --version
+    - uv sync --frozen
+    - mkdir -p data data/raw data/processed
 
 lint:
-  stage: lint
-  extends: .ci-template
+  stage: test
+  extends: .default_python
   script:
     - uv run pre-commit run --all-files --show-diff-on-failure
   allow_failure: false
 
 test:
   stage: test
-  extends: .ci-template
+  extends: .default_python
   script:
     - uv run pytest --maxfail=3 --disable-warnings
   allow_failure: false
+
+collect_eurostat:
+  stage: collect
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - uv run python src/forexalt/data_ingestion/eurostat_pipeline.py
+  artifacts:
+    paths:
+      - data/raw/*.tsv
+
+collect_fred:
+  stage: collect
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  script:
+    - uv run python src/forexalt/data_ingestion/fred_pipeline.py
+  artifacts:
+    paths:
+      - data/raw/*.csv
+
+merge_eurostat:
+  stage: merge
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  needs:
+    - job: collect_eurostat
+      artifacts: true
+  script:
+    - uv run python src/forexalt/preprocessing/eurostat_merged.py
+  artifacts:
+    paths:
+      - data/processed/euro_merged.csv
+
+merge_fred:
+  stage: merge
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  needs:
+    - job: collect_fred
+      artifacts: true
+  script:
+    - uv run python src/forexalt/preprocessing/fred_merged.py
+  artifacts:
+    paths:
+      - data/processed/fred_merged.csv
+
+merge_final:
+  stage: merge
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  needs:
+    - job: merge_eurostat
+      artifacts: true
+    - job: merge_fred
+      artifacts: true
+  script:
+    - uv run python src/forexalt/preprocessing/euro_fred_merged.py
+  artifacts:
+    paths:
+      - data/processed/euro_fred_final.csv
+
+merge_data_preprocessing:
+  stage: merge
+  extends: .default_python
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web"'
+      when: always
+    - when: never
+  needs:
+    - job: merge_final
+      artifacts: true
+  script:
+    - uv run python src/forexalt/preprocessing/data_preprocessing.py
+  artifacts:
+    paths:
+      - data/processed/data_for_model.csv

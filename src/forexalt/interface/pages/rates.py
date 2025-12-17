@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 import pandas as pd
 import streamlit as st
 
@@ -34,15 +32,27 @@ def render_rates(df: pd.DataFrame) -> None:
     max_d = df["date"].max().to_pydatetime()
     default_range = st.session_state.get("rates_period", (min_d, max_d))
 
-    d1, d2 = st.slider(
-        "Select period:",
-        min_value=min_d,
-        max_value=max_d,
-        value=default_range,
-        step=timedelta(days=1),
-        format="YYYY-MM-DD",
-        key="rates_slider",
-    )
+    col_start, col_end = st.columns(2)
+
+    with col_start:
+        d1 = st.date_input(
+            "Start date",
+            value=default_range[0].date(),
+            min_value=min_d.date(),
+            max_value=max_d.date(),
+            key="rates_start_date",
+        )
+
+    with col_end:
+        d2 = st.date_input(
+            "End date",
+            value=default_range[1].date(),
+            min_value=min_d.date(),
+            max_value=max_d.date(),
+            key="rates_end_date",
+        )
+    d1 = pd.to_datetime(d1)
+    d2 = pd.to_datetime(d2)
 
     if (d1, d2) != default_range:
         st.session_state["rates_period"] = (d1, d2)
