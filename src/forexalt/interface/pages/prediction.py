@@ -158,8 +158,14 @@ def get_predict_fn():
     model, scaler = _load_lstm_assets()
     N_FEATURES = model.input_shape[2]
 
-    def _predict_next(df_raw: pd.DataFrame) -> tuple[float, float]:
+    def _predict_next(df_raw: pd.DataFrame, overrides: dict = None) -> tuple[float, float]:
         base_processed_df = prepare_daily_features(df_raw)
+        df_work = base_processed_df.copy()
+        if overrides:
+            last_idx = df_work.index[-1]
+            for col, val in overrides.items():
+                if col in df_work.columns:
+                    df_work.at[last_idx, col] = val
         X_current = base_processed_df.tail(SEQ_LEN).values
 
         if len(X_current) < SEQ_LEN:
@@ -214,21 +220,21 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
     with st.expander("Advanced Mode", expanded=False):
         c1, c2, c3 = st.columns(3)
         infl = c1.number_input(
-            "US Inflation Rate (US_CPI)",
+            "US Inflation Rate",
             value=v_cpi if np.isfinite(v_cpi) else 0.0,
             step=0.1,
             format="%.2f",
             key="infl_input",
         )
         unem = c2.number_input(
-            "US Unemployment Rate (US_u)",
+            "US Unemployment Rate",
             value=v_un if np.isfinite(v_un) else 0.0,
             step=0.1,
             format="%.2f",
             key="unem_input",
         )
         rate = c3.number_input(
-            "US Policy Rate (fed_ir)",
+            "US Policy Rate",
             value=v_fed if np.isfinite(v_fed) else 0.0,
             step=0.1,
             format="%.2f",
@@ -254,13 +260,14 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
     if st.button("Predict j+1", type="primary", use_container_width=True):
 
         def _predict():
-            df_use = df.copy()
+            overrides = None
             if use_overrides:
-                idx = df_use.index[-1]
-                df_use.at[idx, "US_CPI"] = infl
-                df_use.at[idx, "US_u"] = unem
-                df_use.at[idx, "fed_ir"] = rate
-            return predict_fn(df_use)
+                overrides = {
+                    "US_CPI": infl,
+                    "US_u": unem,
+                    "fed_ir": rate
+                }
+            return predict_fn(df, overrides=overrides)
 
         try:
             p_j1, r_hat = run_with_toast(
