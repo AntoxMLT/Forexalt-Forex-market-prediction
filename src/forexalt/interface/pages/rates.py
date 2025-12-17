@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 import pandas as pd
 import streamlit as st
 
@@ -55,7 +53,6 @@ def render_rates(df: pd.DataFrame) -> None:
         )
     d1 = pd.to_datetime(d1)
     d2 = pd.to_datetime(d2)
-
 
     if (d1, d2) != default_range:
         st.session_state["rates_period"] = (d1, d2)
