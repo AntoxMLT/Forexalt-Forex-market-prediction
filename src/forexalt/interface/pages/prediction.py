@@ -133,19 +133,22 @@ def prepare_daily_features(df: pd.DataFrame) -> pd.DataFrame:
 
     return df_daily
 
-def simulate_gbm_from_lstm(last_actual_price, lstm_pred_t1, mu, sigma, drift_window, n_days, n_sims):
+
+def simulate_gbm_from_lstm(
+    last_actual_price, lstm_pred_t1, mu, sigma, drift_window, n_days, n_sims
+):
     np.random.seed(44)
     dt = 1
     simulation_matrix = np.zeros((n_days + 1, n_sims))
     simulation_matrix[0] = lstm_pred_t1
-    
+
     for i in range(n_sims):
         for t in range(1, n_days + 1):
             z = np.random.standard_normal()
             drift = (mu - 0.5 * sigma**2) * dt
             diffusion = sigma * np.sqrt(dt) * z
-            simulation_matrix[t, i] = simulation_matrix[t-1, i] * np.exp(drift + diffusion)
-            
+            simulation_matrix[t, i] = simulation_matrix[t - 1, i] * np.exp(drift + diffusion)
+
     return simulation_matrix
 
 
@@ -254,7 +257,12 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         st.info("Model performance metrics not found.")
 
     with st.expander("GBM simulation", expanded=False):
-        horizon_h = st.slider("Prediction horizon", 2, 4, 6,)
+        horizon_h = st.slider(
+            "Prediction horizon",
+            2,
+            4,
+            6,
+        )
         n_sims_gbm = st.number_input("simulation number", 2, 4)
 
     if st.button("Predict j+1", type="primary", use_container_width=True):
@@ -262,11 +270,7 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         def _predict():
             overrides = None
             if use_overrides:
-                overrides = {
-                    "US_CPI": infl,
-                    "US_u": unem,
-                    "fed_ir": rate
-                }
+                overrides = {"US_CPI": infl, "US_u": unem, "fed_ir": rate}
             return predict_fn(df, overrides=overrides)
 
         try:
@@ -283,17 +287,17 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
 
         hist_returns = df["EURUSD"].pct_change().dropna()
         sigma_daily = np.std(hist_returns)
-        
+
         sim_results = simulate_gbm_from_lstm(
-            last_actual_price=df["EURUSD"].iloc[-1], 
+            last_actual_price=df["EURUSD"].iloc[-1],
             lstm_pred_t1=p_j1,
-            mu=r_hat, 
+            mu=r_hat,
             sigma=sigma_daily,
             drift_window=60,
             n_days=horizon_h,
-            n_sims=n_sims_gbm
+            n_sims=n_sims_gbm,
         )
-        
+
         mean_path = np.mean(sim_results, axis=1)
         upper_95 = np.percentile(sim_results, 95, axis=1)
         lower_5 = np.percentile(sim_results, 5, axis=1)
@@ -387,31 +391,36 @@ def render_prediction(df: pd.DataFrame, df_hist: pd.DataFrame) -> None:
         st.markdown("### 🔮 **Probabilistic projection**")
         fig_gbm = go.Figure()
         future_dates = [j1 + freq * i for i in range(len(mean_path))]
-        fig_gbm.add_trace(go.Scatter(
-            x=future_dates + future_dates[::-1],
-            y=list(upper_95) + list(lower_5)[::-1],
-            fill='toself',
-            fillcolor='rgba(240, 62, 62, 0.1)',
-            line=dict(color='rgba(255,255,255,0)'),
-            name="Confidence interval 90%",
-            hoverinfo="skip"
-        ))
+        fig_gbm.add_trace(
+            go.Scatter(
+                x=future_dates + future_dates[::-1],
+                y=list(upper_95) + list(lower_5)[::-1],
+                fill="toself",
+                fillcolor="rgba(240, 62, 62, 0.1)",
+                line=dict(color="rgba(255,255,255,0)"),
+                name="Confidence interval 90%",
+                hoverinfo="skip",
+            )
+        )
 
-        fig_gbm.add_trace(go.Scatter(
-            x=future_dates, y=mean_path,
-            mode='lines+markers',
-            name='Most likely path',
-            line=dict(color='#f03e3e', width=3, dash='dash')
-        ))
+        fig_gbm.add_trace(
+            go.Scatter(
+                x=future_dates,
+                y=mean_path,
+                mode="lines+markers",
+                name="Most likely path",
+                line=dict(color="#f03e3e", width=3, dash="dash"),
+            )
+        )
 
         fig_gbm.update_layout(
             title=f"EUR/USD projection over {horizon_h} days",
             xaxis_title="Date",
             yaxis_title="simulated price",
             height=400,
-            template="plotly_dark"
+            template="plotly_dark",
         )
-        
+
         st.plotly_chart(fig_gbm, use_container_width=True)
 
     else:
