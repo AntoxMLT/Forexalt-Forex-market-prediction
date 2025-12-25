@@ -1,14 +1,16 @@
-from pathlib import Path
-import os
 import logging
+import os
+from pathlib import Path
+
 from dotenv import load_dotenv
+
 logging.basicConfig(level=logging.INFO)
 load_dotenv()
 
 logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent
 template_path = PROJECT_ROOT / "profiles.template.yml"
-output_path = PROJECT_ROOT / "profiles.yml"  
+output_path = PROJECT_ROOT / "profiles.yml"
 
 raw_text = template_path.read_text(encoding="utf-8")
 
