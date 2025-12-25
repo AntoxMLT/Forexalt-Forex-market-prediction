@@ -260,3 +260,27 @@ def Lstm_data(
     logger.info(f"y_train shape: {y_train.shape}")
 
     return X_train, y_train, X_test, y_test, scaler, target_idx
+
+
+def drop_duplicate_dates_and_save(
+    df: pd.DataFrame,
+    processed_dir: Path,
+    filename: str = "data_for_model.csv",
+    keep: str = "last",
+) -> pd.DataFrame:
+    """
+    Remove duplicate dates WITHOUT changing their type,
+    then save the cleaned DataFrame to data/processed.
+    """
+
+    out = df.copy()
+
+    if "date" in out.columns:
+        out = out.drop_duplicates(subset=["date"], keep=keep)
+    else:
+        out = out[~out.index.duplicated(keep=keep)]
+
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    out.to_csv(processed_dir / filename, index=True)
+
+    return out
