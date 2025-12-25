@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock, patch
+
 import forexalt.data_ingestion.sync_to_postgres as module
 
 
