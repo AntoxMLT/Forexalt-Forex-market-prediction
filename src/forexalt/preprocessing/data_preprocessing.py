@@ -28,13 +28,14 @@ def data_processing(
     data_eu: dict[str, str],
     regressor: list[str],
     verbose: bool = True,
+    force_rebuild: bool = False,
 ) -> pd.DataFrame:
     """
     Builds the final dataset from raw files.
 
     This function implements a caching strategy.
     1. It checks if a processed file (defined in processed_map) exists.
-    2. If yes, it loads it.
+    2. If yes, it loads it (unless force_rebuild=True).
     3. If no, it loads the raw data (from file_map), runs the
        transformation logic, saves the result, and returns it.
     """
@@ -43,12 +44,13 @@ def data_processing(
     data_file = "data_for_model.csv"
     data_key_path = processed_dir / data_file
     processed_dir.mkdir(parents=True, exist_ok=True)
-    if data_key_path.exists():
+
+    if data_key_path.exists() and not force_rebuild:
         logger.info("Cache found. Loading from %s", data_key_path)
         data = pd.read_csv(data_key_path)
         return data
 
-    logger.info("Cache not found. Building data from %s...", data_dir)
+    logger.info("Cache not found or force_rebuild=True. Building data from %s...", data_dir)
     # Load raw and processed files for data construction
     d_frame = {}
     try:
