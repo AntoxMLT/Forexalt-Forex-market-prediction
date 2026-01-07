@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
-# logger definition
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
@@ -19,7 +18,6 @@ if not logger.hasHandlers():
 logger = logging.getLogger(__name__)
 
 
-# function to construct data for modeling
 def data_processing(
     data_dir: Path,
     processed_dir: Path,
@@ -49,12 +47,10 @@ def data_processing(
         return data
 
     logger.info("Cache not found. Building data from %s...", data_dir)
-    # Load raw and processed files for data construction
     d_frame = {}
     try:
         for key, data_name in data_fred.items():
             logger.info("Loading raw CSV files: %s", data_name)
-            # Assuming they all have a 'date' index
             d_temp = pd.read_csv(data_dir / data_name, index_col="date", parse_dates=True)
             c_name = d_temp.columns[0]
             d_temp = d_temp.rename(columns={c_name: key})
@@ -63,7 +59,6 @@ def data_processing(
         logger.info("Loading and processing 'euro_merged.csv'")
         eu_data_path = processed_dir / "euro_merged.csv"
         eu_d_frame = pd.read_csv(eu_data_path, index_col="date", parse_dates=True)
-        # logger.info(f"Colonnes trouvées dans euro_merged.csv: {eu_d_frame.columns.tolist()}")
         eu_d_frame.rename(columns=data_eu, inplace=True)
         d_frame["euro_data"] = eu_d_frame
 
@@ -123,44 +118,38 @@ def linear_data(data_model: pd.DataFrame) -> pd.DataFrame:
         logger.info("Index is not a DatetimeIndex. Converting...")
         data_proc.index = pd.to_datetime(data_proc.index)
 
-    # Check required columns
     data_model_vars = ["EURUSD", "US_CPI", "EU_CPI", "US_TY10", "EU_TY10", "US_u", "fed_ir"]
     missing = [c for c in data_model_vars if c not in data_proc.columns]
     if missing:
         logger.error("Missing columns for feature engineering: %s", missing)
         raise ValueError(f"Missing columns: {missing}")
 
-    # Take the last price of the month and calculate monthly return
     eurusd_monthly = data_proc["EURUSD"].resample("ME").last()
     y_target = eurusd_monthly.pct_change(1).rename("eurusd")
 
-    # Inflation Spread (YoY Rate - YoY Rate)
     us_cpi_monthly = data_proc["US_CPI"].resample("ME").last()
     eu_inflation_yoy = data_proc["EU_CPI"].resample("ME").last()
     us_inflation_yoy = (us_cpi_monthly.pct_change(12) * 100).rename("US_Inflation_YoY")
     inflation_spread = (us_inflation_yoy - eu_inflation_yoy).rename("inf_spread")
 
-    # Yield Spread (US Monthly Mean - EU Monthly Mean)
     us_ty10_monthly = data_proc["US_TY10"].resample("ME").mean()
     eu_ty10_monthly = data_proc["EU_TY10"].resample("ME").mean()
     yield_spread = (us_ty10_monthly - eu_ty10_monthly).rename("yield_spread")
 
-    # 3. Monetary policy and labor indicators (Last known value)
     us_unemployment = data_proc["US_u"].resample("ME").last().rename("us_unemployment")
     fed_rate = data_proc["fed_ir"].resample("ME").last().rename("fed_rate")
     logger.info("Applying 1-month lag to features to avoid lookahead bias.")
     df_final = pd.concat(
         [
-            y_target,  # Target (t)
-            inflation_spread.shift(1),  # Feature (t-1)
-            yield_spread.shift(1),  # Feature (t-1)
-            us_unemployment.shift(1),  # Feature (t-1)
-            fed_rate.shift(1),  # Feature (t-1)
+            y_target,
+            inflation_spread.shift(1),
+            yield_spread.shift(1),
+            us_unemployment.shift(1),
+            fed_rate.shift(1),
         ],
         axis=1,
     )
 
-    # Clean NaNs created by YoY calculation (12 months) and Shift (1 month)
     initial_len = len(df_final)
     df_final = df_final.dropna()
     dropped_len = initial_len - len(df_final)
@@ -214,16 +203,16 @@ def Lstm_data(
     fed = data_proc["fed_ir"].rename("Fed_Rate")
 
     logger.info("Applying Hybrid Lags (Market=1 day, Macro=22 days) to avoid lookahead bias.")
-    MARKET_LAG = 1  # T-1 (Yesterday)
-    MACRO_LAG = 22  # T-22 (1 Month ago, safe for publication delay)
+    MARKET_LAG = 1
+    MACRO_LAG = 22
 
     df_daily = pd.concat(
         [
             y_targ,
-            inf_spread.shift(MACRO_LAG),  # Feature (t-22)
-            unemp.shift(MACRO_LAG),  # Feature (t-22)
-            yield_spread.shift(MARKET_LAG),  # Feature (t-1)
-            fed.shift(MARKET_LAG),  # Feature (t-1)
+            inf_spread.shift(MACRO_LAG),
+            unemp.shift(MACRO_LAG),
+            yield_spread.shift(MARKET_LAG),
+            fed.shift(MARKET_LAG),
         ],
         axis=1,
     )
@@ -231,7 +220,6 @@ def Lstm_data(
     logger.info(f"Feature engineering complete. Daily dataset shape: {df_daily.shape}")
     logger.info(f"Preparing LSTM tensors with sequence length = {seq_length} days...")
 
-    # 4. Temporal Train/Test Split
     split_idx = int(len(df_daily) * (1 - test_size))
     train_df = df_daily.iloc[:split_idx]
     test_df = df_daily.iloc[split_idx:]
@@ -260,3 +248,27 @@ def Lstm_data(
     logger.info(f"y_train shape: {y_train.shape}")
 
     return X_train, y_train, X_test, y_test, scaler, target_idx
+
+
+def drop_duplicate_dates_and_save(
+    df: pd.DataFrame,
+    processed_dir: Path,
+    filename: str = "data_for_model.csv",
+    keep: str = "last",
+) -> pd.DataFrame:
+    """
+    Remove duplicate dates WITHOUT changing their type,
+    then save the cleaned DataFrame to data/processed.
+    """
+
+    out = df.copy()
+
+    if "date" in out.columns:
+        out = out.drop_duplicates(subset=["date"], keep=keep)
+    else:
+        out = out[~out.index.duplicated(keep=keep)]
+
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    out.to_csv(processed_dir / filename, index=True)
+
+    return out

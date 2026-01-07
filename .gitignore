@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+.env
+profiles.yml
+
 
 # Poetry / virtualenv
 .venv/
