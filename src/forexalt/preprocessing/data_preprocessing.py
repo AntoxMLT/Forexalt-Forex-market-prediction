@@ -48,12 +48,8 @@ def data_processing(
         data = pd.read_csv(data_key_path)
         return data
 
-<<<<<<< HEAD
     logger.info("Cache not found or force_rebuild=True. Building data from %s...", data_dir)
     # Load raw and processed files for data construction
-=======
-    logger.info("Cache not found. Building data from %s...", data_dir)
->>>>>>> main
     d_frame = {}
     try:
         for key, data_name in data_fred.items():
