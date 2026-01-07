@@ -77,6 +77,7 @@ def update_database() -> pd.DataFrame:
         data_eu=data_eu,
         regressor=features,
         verbose=True,
+        force_rebuild=True,
     )
 
     logger.info(
